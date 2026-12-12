@@ -42,11 +42,13 @@ interface MdxLayoutProps {
     author?: string;
     keywords?: string[];
   };
+  // Replaces the standard post header (title, date, reading time), e.g. with a custom hero
+  header?: React.ReactNode;
 }
 
 const absolute = (path: string) => (path.startsWith("/") ? `${SITE}${path}` : path);
 
-export default function MdxLayout({ children, meta }: MdxLayoutProps) {
+export default function MdxLayout({ children, meta, header }: MdxLayoutProps) {
   const ref = useRef<HTMLElement>(null);
   const { scrollYProgress } = useScroll({
     target: ref,
@@ -79,6 +81,7 @@ export default function MdxLayout({ children, meta }: MdxLayoutProps) {
       <Head>
         <title>{title}</title>
         <meta name="description" content={description} />
+        {post?.draft && <meta name="robots" content="noindex" />}
         {meta?.keywords && (
           <meta name="keywords" content={meta.keywords.join(", ")} />
         )}
@@ -119,14 +122,14 @@ export default function MdxLayout({ children, meta }: MdxLayoutProps) {
                   "prose-a:text-black prose-a:underline-offset-4 prose-a:decoration-[#c4c7cc] prose-a:transition-colors prose-a:hover:decoration-black",
                 ].join(" ")}
               >
-                {meta && (
+                {header ?? (meta && (
                   <PostHeader
                     heading={meta.heading ?? meta.title}
                     date={date}
                     minutes={minutes}
                     author={author}
                   />
-                )}
+                ))}
                 {children}
                 {/* Zero-height sticky anchor at the END of the article: sticky `bottom`
                     pins it to the viewport bottom while the article's end is below the

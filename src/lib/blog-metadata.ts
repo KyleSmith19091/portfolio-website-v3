@@ -6,6 +6,8 @@ export interface BlogPost {
   author: string;
   ogImage?: string;
   keywords?: string[];
+  // Reachable by URL but hidden from the index, post nav and search engines
+  draft?: boolean;
 }
 
 export const blogPosts: BlogPost[] = [
@@ -105,6 +107,16 @@ export const blogPosts: BlogPost[] = [
     ogImage: "/blog/leansql/leansql.png",
     keywords: ["b-tree", "database", "storage engine", "c"],
   },
+  {
+    slug: "modern-cryptography",
+    title: "Modern Cryptography Explored",
+    description:
+      "Three strangers, one painting and an inspector who sees every packet: building secure communication from XOR to X25519, Ed25519 and lattices.",
+    date: new Date("2026-12-12"),
+    author: "Kyle Smith",
+    keywords: ["cryptography", "AES", "X25519", "Ed25519", "elliptic curves", "post-quantum", "ML-KEM"],
+    draft: true,
+  },
 ];
 
 export function getBlogPost(slug: string): BlogPost | undefined {
@@ -112,7 +124,7 @@ export function getBlogPost(slug: string): BlogPost | undefined {
 }
 
 export function getAllBlogPosts(): BlogPost[] {
-  return [...blogPosts].sort((a, b) => b.date.getTime() - a.date.getTime());
+  return blogPosts.filter((post) => !post.draft).sort((a, b) => b.date.getTime() - a.date.getTime());
 }
 
 // Neighbours in publish order: `previous` is the next older post, `next` the next newer one
