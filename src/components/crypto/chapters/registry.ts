@@ -1,5 +1,6 @@
 import { ComponentType } from "react";
 import { TheJob } from "./01-the-job";
+import { EverythingIsANumber } from "./02-everything-is-a-number";
 
 export type Chapter = {
     file: number;
@@ -40,8 +41,14 @@ export const chapters: Chapter[] = [
         file: 2,
         title: "Everything is a number",
         short: "Bytes",
+        Component: EverythingIsANumber,
         problem: "Before we can lock a message, what exactly is a message?",
-        beats: ["“VAULT OPENS 02:10” → UTF-8 → hex → bits", "Plaintext, ciphertext, cipher, key"],
+        beats: [
+            "Zoom out from Exhibit 7's first byte (d7) to a line of the plan",
+            "“VAULT OPENS 02:10” → UTF-8 → hex → bits → one number",
+            "Plaintext, cipher, ciphertext, key",
+            "Hand-off: the line's bits over a page of random bits",
+        ],
     },
     {
         file: 3,
