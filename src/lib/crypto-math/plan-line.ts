@@ -33,7 +33,7 @@ export type Glyph = { char: string; bytes: number[] };
 export const glyphs = (text: string): Glyph[] => Array.from(text, (char) => ({ char, bytes: Array.from(encode(char)) }));
 
 // Fixed demo keys, derived from labels so every reader sees the same bytes. (Never do this with real keys.)
-const derive = (label: string, length: number) => sha256(utf8ToBytes(`lantern-job/${label}`)).slice(0, length);
+export const derive = (label: string, length: number) => sha256(utf8ToBytes(`lantern-job/${label}`)).slice(0, length);
 export const LINE_KEY = derive("chapter-02/key", 32);
 export const VARGA_GUESS = derive("chapter-02/varga-guess", 32);
 export const LINE_NONCE = derive("chapter-02/nonce", 16);

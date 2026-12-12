@@ -2,6 +2,7 @@ import { ComponentType } from "react";
 import { TheJob } from "./01-the-job";
 import { EverythingIsANumber } from "./02-everything-is-a-number";
 import { APerfectLock } from "./03-a-perfect-lock";
+import { StretchingASecret } from "./04-stretching-a-secret";
 
 export type Chapter = {
     file: number;
@@ -64,9 +65,10 @@ export const chapters: Chapter[] = [
         file: 4,
         title: "Stretching a secret",
         short: "AES",
+        Component: StretchingASecret,
         problem: "How can one short key protect an entire plan?",
         threat: "Spot patterns that leak through a weak cipher.",
-        beats: ["AES state grid through the rounds (scroll-scrubbed)", "SubBytes, ShiftRows, MixColumns, AddRoundKey", "Avalanche effect", "ECB leaks the floor plan", "CTR mode"],
+        beats: ["One block of the plan in the 4 × 4 state", "AddRoundKey, SubBytes, ShiftRows, MixColumns", "14 rounds, scrubbed", "Avalanche effect", "ECB leaks the floor plan", "CTR mode", "Hand-off: EXIT NORTH sealed in CTR"],
     },
     {
         file: 5,

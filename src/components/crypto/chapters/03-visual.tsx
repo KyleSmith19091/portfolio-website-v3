@@ -68,7 +68,7 @@ export const PadVisual = ({ step }: { step: number }) => {
                     {group === "decoy" && <Decoy step={step} />}
                     {group === "book" && <Notebook />}
                     {group === "twotime" && <TwoTime overlay={step === PAD.overlay} />}
-                    {group === "handoff" && <Handoff />}
+                    {group === "handoff" && <FloorPlanAndKey />}
                 </motion.div>
             </AnimatePresence>
         </div>
@@ -430,7 +430,7 @@ const Thumb = ({ label, children }: { label: string; children: ReactNode }) => (
 );
 
 // Hand-off to chapter 04: the floor plan in the clear, and the 32-byte key from chapter 02
-const Handoff = () => {
+export const FloorPlanAndKey = () => {
     const plan = useMemo(() => floorPlan(), []);
     return (
         <div className="flex flex-col items-center gap-4 lg:gap-8">
