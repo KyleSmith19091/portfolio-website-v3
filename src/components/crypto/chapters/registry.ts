@@ -1,6 +1,7 @@
 import { ComponentType } from "react";
 import { TheJob } from "./01-the-job";
 import { EverythingIsANumber } from "./02-everything-is-a-number";
+import { APerfectLock } from "./03-a-perfect-lock";
 
 export type Chapter = {
     file: number;
@@ -54,8 +55,9 @@ export const chapters: Chapter[] = [
         file: 3,
         title: "A perfect lock",
         short: "One-time pad",
+        Component: APerfectLock,
         problem: "How can the Architect send the plan without the police reading it?",
-        threat: "Read anything sent in the clear.",
+        threat: "Recover two messages from one reused page.",
         beats: ["Suppose they share a book of random pages", "XOR as a perfect lock (interactive bit grid)", "Proof of perfect secrecy", "Pages run out", "Two-time pad: blueprints reveal each other"],
     },
     {
