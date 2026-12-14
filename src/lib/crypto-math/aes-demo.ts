@@ -3,6 +3,7 @@
 // that chapter 05 tampers with. Everything here uses the hand-written AES in aes.ts.
 import { avalanche, ctrEncrypt, ctrKeystream, ecbEncrypt, expandKey, traceBlock } from "./aes";
 import { Bitmap, floorPlan } from "./blueprint";
+import { ctrStart } from "./gcm";
 import { flipBit } from "./otp";
 import { LINE_KEY, LINE_NONCE, PLAN_LINE, derive, encode } from "./plan-line";
 
@@ -72,7 +73,10 @@ export const blockMask = (data: Uint8Array, width: number, height: number): Bitm
 
 // ---- Hand-off to chapter 05: the Driver's line, sealed with CTR ----
 
+// The Driver's line really goes out in AES-GCM (chapter 05), whose message stream is plain CTR starting
+// at the counter block nonce ‖ 00000002. So this CTR ciphertext is byte for byte what GCM sends.
 export const DRIVER_LINE = "EXIT NORTH";
-export const DRIVER_NONCE = derive("chapter-04/driver-nonce", 16);
+export const DRIVER_IV = derive("chapter-05/driver-iv", 12);
+export const DRIVER_NONCE = ctrStart(DRIVER_IV);
 export const driverKeystream = () => ctrKeystream(KEY, DRIVER_NONCE, DRIVER_LINE.length);
 export const driverCipher = () => ctrEncrypt(KEY, DRIVER_NONCE, encode(DRIVER_LINE));

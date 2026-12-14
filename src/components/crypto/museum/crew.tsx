@@ -1,7 +1,7 @@
 import { Html } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
-import { motion, MotionValue, useTransform } from "framer-motion";
-import { ReactNode, useMemo } from "react";
+import { motion, MotionValue, useMotionValueEvent, useTransform } from "framer-motion";
+import { ReactNode, useMemo, useState } from "react";
 import {
     BufferGeometry, CylinderGeometry, EdgesGeometry, Float32BufferAttribute, Group, IcosahedronGeometry, LineBasicMaterial,
     LineSegments,
@@ -24,6 +24,8 @@ export type CrewMember = {
     labelSide: "left" | "right";
     line: ReactNode;
     name: string;
+    // Wipe the redaction bar off the name once the card has appeared (the prison ending)
+    revealed?: boolean;
 };
 
 const segments = (pts: number[][]) => {
@@ -99,11 +101,18 @@ const Label = ({ member, progress }: { member: CrewMember; progress: MotionValue
                 </div>
                 <p className="text-[13px] lg:text-sm leading-snug text-[#171717]">{member.line}</p>
                 <p className="mt-1 text-[11px] uppercase tracking-[0.2em] text-[#70747d]">
-                    <Redacted>{member.name}</Redacted>
+                    {member.revealed ? <RevealedName member={member} progress={progress} /> : <Redacted>{member.name}</Redacted>}
                 </p>
             </motion.div>
         </Html>
     );
+};
+
+// The name's redaction bar wipes away once the card is fully in
+const RevealedName = ({ member, progress }: { member: CrewMember; progress: MotionValue<number> }) => {
+    const [open, setOpen] = useState(false);
+    useMotionValueEvent(progress, "change", (v) => setOpen(v >= member.appear[1]));
+    return <Redacted revealed={open} delay={0.2}>{member.name}</Redacted>;
 };
 
 export const Crew = ({ members, progress }: { members: CrewMember[]; progress: MotionValue<number> }) => (

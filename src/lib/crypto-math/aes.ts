@@ -23,7 +23,7 @@ export const gfInverse = (a: number) => {
     return a ? out : 0;
 };
 
-const rotl8 = (b: number, n: number) => ((b << n) | (b >> (8 - n))) & 0xff;
+export const rotl8 = (b: number, n: number) => ((b << n) | (b >> (8 - n))) & 0xff;
 
 // The affine step after inversion: b ⊕ rotl(b,1) ⊕ rotl(b,2) ⊕ rotl(b,3) ⊕ rotl(b,4) ⊕ 0x63
 export const affine = (b: number) => b ^ rotl8(b, 1) ^ rotl8(b, 2) ^ rotl8(b, 3) ^ rotl8(b, 4) ^ 0x63;
@@ -197,4 +197,23 @@ export const avalanche = (key: Uint8Array, a: Uint8Array, b: Uint8Array) => {
     const keys = expandKey(key);
     const ra = roundStates(traceBlock(key, a, keys)), rb = roundStates(traceBlock(key, b, keys));
     return ra.map((s, i) => bitDiff(s, rb[i]));
+};
+
+// ---- Byte multiplication worked by hand (for the inversion step) ----
+
+// a · b as long multiplication on bits: one copy of a, shifted left i places, for every 1 bit i of b,
+// XORed together (no carries) into a product up to 15 bits wide. Then, while it's wider than 8 bits,
+// XOR in 1 0001 1011 (0x11b) lined up under the leftmost 1. What's left is gmul(a, b).
+export const mulTrace = (a: number, b: number) => {
+    const shifts = [0, 1, 2, 3, 4, 5, 6, 7].filter((i) => (b >> i) & 1);
+    let p = shifts.reduce((acc, i) => acc ^ (a << i), 0);
+    const product = p;
+    const reductions: number[] = []; // each entry: how far 0x11b is shifted left
+    for (let top = 14; top >= 8; top--) {
+        if ((p >> top) & 1) {
+            reductions.push(top - 8);
+            p ^= 0x11b << (top - 8);
+        }
+    }
+    return { shifts, product, reductions, result: p };
 };

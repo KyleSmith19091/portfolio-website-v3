@@ -36,8 +36,8 @@ const steps: StageStep[] = [
         kind: "body",
         content: (
             <>
-                <p>Programmers write bytes in hexadecimal, base 16: the digits 0 to 9, then a to f for ten to fifteen. Any byte fits in exactly two hex digits.</p>
-                <p className="text-[#70747d]">86 is five sixteens and six, so V is 56.</p>
+                <p>Now the plan is numbers. But Varga has the same table we do, so numbers alone hide nothing.</p>
+                <p className="text-[#70747d]">Cryptographers call the readable message the <span className="font-medium text-[#171717]">plaintext</span>. What we need is a way to turn it into <span className="font-medium text-[#171717]">ciphertext</span>: numbers that look like noise to anyone without the secret.</p>
             </>
         ),
     },
@@ -45,18 +45,8 @@ const steps: StageStep[] = [
         kind: "body",
         content: (
             <>
-                <p>Each hex digit stands for exactly four bits, which is why programmers like it. 5 is 0101 and 6 is 0110, so V is 01010110.</p>
-                <p className="text-[#70747d]">Seventeen characters, seventeen bytes, 136 bits.</p>
-            </>
-        ),
-    },
-    { kind: "statement", text: "Line the bytes up and the plan is a single number, forty-one digits long. Every cipher is arithmetic on numbers like this one." },
-    {
-        kind: "body",
-        content: (
-            <>
-                <p>Cryptographers call the readable message the <span className="font-medium">plaintext</span>.</p>
-                <p className="text-[#70747d]">It doesn&apos;t have to be text. A photo, a floor plan or a voice note is bytes too, and so is a number.</p>
+                <p>To get there we need a way to mix the plan&apos;s data with a secret, one bit at a time. The simplest mixing there is is <span className="font-medium">XOR</span>, written ⊕.</p>
+                <p className="text-[#70747d]">Take one bit of the plan and one bit of a key. If they differ, the result is 1. If they match, it&apos;s 0.</p>
             </>
         ),
     },
@@ -64,26 +54,8 @@ const steps: StageStep[] = [
         kind: "body",
         content: (
             <>
-                <p>A <span className="font-medium">cipher</span> is a recipe that turns plaintext into <span className="font-medium">ciphertext</span>: bytes that look like noise. This one is AES, which we&apos;ll take apart later.</p>
-                <p className="text-[#70747d]">By Kerckhoffs&apos;s principle, Varga knows the recipe too.</p>
-            </>
-        ),
-    },
-    {
-        kind: "body",
-        content: (
-            <>
-                <p>What she doesn&apos;t have is the <span className="font-medium">key</span>: the secret number the recipe mixes in. Only the Architect and the Insider hold it.</p>
-                <p className="text-[#70747d]">Run the same cipher with any other key and the line comes out as nonsense.</p>
-            </>
-        ),
-    },
-    {
-        kind: "body",
-        content: (
-            <>
-                <p>Underneath, every cipher in this story is a way of mixing a message&apos;s bits with a key&apos;s bits, so that without the key the result is noise.</p>
-                <p className="text-[#70747d]">So start with the simplest mixing there is. Suppose the Architect and the Insider shared a book of random pages…</p>
+                <p>Why XOR? Look at what each result tells Varga. A 1 could be 0 ⊕ 1 or 1 ⊕ 0. A 0 could be 0 ⊕ 0 or 1 ⊕ 1.</p>
+                <p className="text-[#70747d]">Without the key bit, both readings are equally likely, so the result shows no pattern. Not every operation is this discreet: with OR, a 0 can only come from 0 and 0, which hands Varga the plan&apos;s bit.</p>
             </>
         ),
     },
@@ -92,7 +64,7 @@ const steps: StageStep[] = [
 // Chapter 02 · Everything is a number. Starts on chapter 01's last frame (Exhibit 7's first byte)
 // and zooms out to one line of the plan.
 export const EverythingIsANumber = () => (
-    <Stage steps={steps} label="One line of the plan, VAULT OPENS 02:10, taken apart into bytes, hex and bits, then encrypted">
+    <Stage steps={steps} label="One line of the plan, VAULT OPENS 02:10, turned into one number per character, then the XOR operation bit by bit">
         {(active) => <LineVisual step={active} />}
     </Stage>
 );

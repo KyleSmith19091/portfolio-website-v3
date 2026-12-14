@@ -7,7 +7,7 @@ import { bitAt, flipBit, xor } from "@/lib/crypto-math/otp";
 import { encode, hex } from "@/lib/crypto-math/plan-line";
 
 type XorGridProps = {
-    // The message to start from, and the pad page under it (same length)
+    // The message to start from, and the random key under it (same length)
     word: string;
     page: Uint8Array;
 };
@@ -17,7 +17,7 @@ type Spot = { row: number; bit: number } | null;
 
 const BITS = [0, 1, 2, 3, 4, 5, 6, 7];
 
-// Message ⊕ page = ciphertext, one byte per row. Click any message or page bit and the ciphertext bit
+// Message ⊕ key = ciphertext, one byte per row. Click any message or key bit and the ciphertext bit
 // below it follows. Hovering a bit lights up the same position in all three grids (linked focus).
 export const XorGrid = ({ word, page: initialPage }: XorGridProps) => {
     const initialMessage = useMemo(() => encode(word), [word]);
@@ -59,7 +59,7 @@ export const XorGrid = ({ word, page: initialPage }: XorGridProps) => {
                                 type="button"
                                 className={`${cls} cursor-none`}
                                 style={style}
-                                aria-label={`${tone === "plain" ? "Message" : "Page"} byte ${row + 1}, bit ${bit + 1}: ${v}. Flip`}
+                                aria-label={`${tone === "plain" ? "Message" : "Key"} byte ${row + 1}, bit ${bit + 1}: ${v}. Flip`}
                                 onClick={() => onFlip(row, bit)}
                                 onMouseEnter={() => setSpot({ row, bit })}
                                 onMouseLeave={() => setSpot(null)}
@@ -86,7 +86,7 @@ export const XorGrid = ({ word, page: initialPage }: XorGridProps) => {
     const op = (s: string) => <span className="self-center text-sm lg:text-2xl text-[#70747d] px-0.5 lg:px-2">{s}</span>;
 
     return (
-        <div className="flex flex-col items-center gap-4 lg:gap-8" aria-label={`Interactive XOR: ${word} XOR a pad page`}>
+        <div className="flex flex-col items-center gap-4 lg:gap-8" aria-label={`Interactive XOR: ${word} XOR a random key`}>
             <div className="flex items-end gap-1 lg:gap-2">
                 <Column label="Message">
                     <div className="flex gap-1 lg:gap-2">
@@ -95,7 +95,7 @@ export const XorGrid = ({ word, page: initialPage }: XorGridProps) => {
                     </div>
                 </Column>
                 {op("⊕")}
-                <Column label="Page">{grid(page, "secret", (row, bit) => setPage(flipBit(page, row, bit)))}</Column>
+                <Column label="Key">{grid(page, "secret", (row, bit) => setPage(flipBit(page, row, bit)))}</Column>
                 {op("=")}
                 <Column label="Ciphertext">
                     <div className="flex gap-1 lg:gap-2">
@@ -105,7 +105,7 @@ export const XorGrid = ({ word, page: initialPage }: XorGridProps) => {
                 </Column>
             </div>
             <div className="flex flex-wrap justify-center gap-2">
-                <Control onClick={newPage}>New page</Control>
+                <Control onClick={newPage}>New key</Control>
                 <Control onClick={() => { setMessage(initialMessage); setPage(initialPage); }} disabled={!changed}>Reset</Control>
             </div>
         </div>

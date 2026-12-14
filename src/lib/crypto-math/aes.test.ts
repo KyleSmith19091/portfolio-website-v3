@@ -134,3 +134,13 @@ describe("chapter 04", () => {
         expect(c).not.toEqual(encode(DRIVER_LINE));
     });
 });
+
+describe("mulTrace", () => {
+    test("long multiplication on bits matches gmul, and a byte times its inverse is 01", async () => {
+        const { mulTrace, gmul, gfInverse } = await import("./aes");
+        for (let a = 0; a < 256; a++) {
+            for (const b of [1, 2, 3, 0x53, 0xca, 0xff, a]) expect(mulTrace(a, b).result).toBe(gmul(a, b));
+            if (a) expect(mulTrace(a, gfInverse(a)).result).toBe(1);
+        }
+    });
+});

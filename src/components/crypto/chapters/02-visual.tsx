@@ -1,53 +1,41 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { ReactNode, useMemo } from "react";
 import Math from "../../math";
-import { RoleGlyph } from "../glyph";
 import { Arrow, Cells, Format } from "../cells";
-import { KeyChip } from "../key-chip";
 import { color, duration, ease, hatchLight, labelClass } from "../tokens";
 import { sealExhibit7 } from "@/lib/crypto-math/exhibit7";
-import {
-    LINE_KEY, PLAN_LINE, VARGA_GUESS, bin, decryptLine, encode, encryptLine, hex, nibbles, padPage, toBigInt,
-} from "@/lib/crypto-math/plan-line";
+import { PLAN_LINE, bin, encode, encryptLine, hex } from "@/lib/crypto-math/plan-line";
 
 // Step indices of chapter 02's stage (kept in one place so text and visual stay in sync)
 export const LINE = {
     byte: 0,
     line: 1,
     codes: 2,
-    hex: 3,
-    bits: 4,
-    number: 5,
-    plaintext: 6,
-    cipher: 7,
-    key: 8,
-    handoff: 9,
+    lock: 3,
+    xor: 4,
+    why: 5,
 } as const;
 
 const enter = { initial: { opacity: 0, y: 12 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: -8 }, transition: { duration: duration.base, ease } };
-const printable = (b: number) => (b >= 0x21 && b < 0x7f ? String.fromCharCode(b) : "·");
 
 // One pinned visual for the whole chapter. The protagonist is one line of the plan, "VAULT OPENS 02:10":
-// it arrives out of Exhibit 7's first byte, is taken apart into numbers, hex and bits, fuses into one
-// big integer, then goes through a cipher. It ends with its bits laid over a page of random bits (→ chapter 03).
+// it arrives out of Exhibit 7's first byte and each character becomes a number. Then we ask how to turn
+// those numbers into ciphertext, and meet XOR one bit at a time.
 export const LineVisual = ({ step }: { step: number }) => {
     const data = useMemo(() => {
-        const bytes = encode(PLAN_LINE);
-        const cipher = encryptLine();
         return {
             first: sealExhibit7()[0],
-            bytes,
+            bytes: encode(PLAN_LINE),
             chars: Array.from(PLAN_LINE),
-            number: toBigInt(bytes).toString(),
-            cipher,
-            guess: decryptLine(cipher, VARGA_GUESS),
-            page: padPage(bytes.length),
+            cipher: encryptLine(),
         };
     }, []);
 
     return (
         <AnimatePresence mode="wait">
-            {step <= LINE.byte ? <OpenByte key="byte" byte={data.first} /> : <LineBody key="line" step={step} data={data} />}
+            {step <= LINE.byte ? <OpenByte key="byte" byte={data.first} />
+                : step <= LINE.lock ? <LineBody key="line" step={step} data={data} />
+                : <XorTable key="xor" grouped={step >= LINE.why} />}
         </AnimatePresence>
     );
 };
@@ -56,16 +44,11 @@ type LineData = {
     first: number;
     bytes: Uint8Array;
     chars: string[];
-    number: string;
     cipher: Uint8Array;
-    guess: Uint8Array;
-    page: Uint8Array;
 };
 
 const LineBody = ({ step, data }: { step: number; data: LineData }) => {
-    const format: Format = step === LINE.codes ? "dec" : step === LINE.hex ? "hex" : step === LINE.bits || step === LINE.handoff ? "bin" : "text";
-    const ciphered = step === LINE.cipher || step === LINE.key;
-    const focus = step === LINE.hex || step === LINE.bits ? 0 : undefined;
+    const format: Format = step === LINE.codes || step === LINE.lock ? "dec" : "text";
 
     return (
         <motion.div className="w-full max-w-3xl" initial={{ opacity: 0, scale: 1.25 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: duration.slow, ease }}>
@@ -75,47 +58,16 @@ const LineBody = ({ step, data }: { step: number; data: LineData }) => {
                 </AnimatePresence>
             </div>
 
-            {/* Above the line: the plaintext and the cipher it goes through */}
-            <AnimatePresence initial={false}>
-                {ciphered && (
-                    <motion.div key="machine" layout="position" {...enter} className="mb-3 lg:mb-6 flex flex-col items-center gap-1.5 lg:gap-3">
-                        <div className="text-base lg:text-2xl tracking-tight">{PLAN_LINE}</div>
-                        <Arrow />
-                        <div className="flex flex-wrap items-center justify-center gap-2 lg:gap-3">
-                            <span className="inline-flex items-center px-2 py-1 lg:px-3 lg:py-1.5 text-[10px] lg:text-xs uppercase tracking-[0.15em] border-[1.5px] border-[#171717]">
-                                Cipher · AES-256 · public
-                            </span>
-                            <AnimatePresence>
-                                {step === LINE.key && (
-                                    <motion.span key="key" className="inline-flex items-center gap-3" initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} transition={{ duration: duration.base, ease }}>
-                                        <span className="text-[#70747d]">+</span>
-                                        <KeyChip kind="shared" role="architect" with="insider" label="Key" hex={Array.from(LINE_KEY, hex).join("")} />
-                                    </motion.span>
-                                )}
-                            </AnimatePresence>
-                        </div>
-                        <Arrow />
-                    </motion.div>
-                )}
-            </AnimatePresence>
+            <Cells chars={data.chars} bytes={data.bytes} format={format} label={`${PLAN_LINE}, shown as ${format}`} />
 
-            <AnimatePresence mode="wait" initial={false}>
-                {step === LINE.number ? (
-                    <motion.div key="number" layout="position" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.9 }} transition={{ duration: duration.base, ease }} className="text-center space-y-4">
-                        <div className="font-mono tabular-nums text-xl lg:text-4xl leading-snug break-all">{data.number}</div>
-                        <div className="text-sm text-[#70747d]">{data.number.length} digits · “{PLAN_LINE}”</div>
-                    </motion.div>
-                ) : (
-                    <motion.div key="cells" layout="position" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: duration.fast, ease }}>
-                        <Cells
-                            chars={data.chars}
-                            bytes={ciphered ? data.cipher : data.bytes}
-                            format={ciphered ? "hex" : format}
-                            cipher={ciphered}
-                            focus={focus}
-                            rows={step === LINE.handoff ? [{ key: "page", bytes: data.page, tone: "secret" }] : undefined}
-                            label={ciphered ? "The line encrypted" : `${PLAN_LINE}, shown as ${format}`}
-                        />
+            {/* The missing piece: some way from these numbers to ciphertext */}
+            <AnimatePresence initial={false}>
+                {step === LINE.lock && (
+                    <motion.div key="lock" {...enter} className="mt-3 lg:mt-6 flex flex-col items-center gap-1.5 lg:gap-3">
+                        <Arrow />
+                        <span className="inline-flex items-center px-3 py-1 lg:px-4 lg:py-1.5 font-mono text-base lg:text-2xl border-[1.5px] border-dashed border-[#171717]">?</span>
+                        <Arrow />
+                        <Cells chars={data.chars} bytes={data.cipher} format="hex" cipher compact label="The line as ciphertext" />
                     </motion.div>
                 )}
             </AnimatePresence>
@@ -124,7 +76,7 @@ const LineBody = ({ step, data }: { step: number; data: LineData }) => {
             <div className="mt-4 lg:mt-10 min-h-[3.5rem] flex justify-center">
                 <AnimatePresence mode="wait">
                     <motion.div key={step} {...enter} className="text-center">
-                        {working(step, data.bytes[0], data.guess)}
+                        {working(step)}
                     </motion.div>
                 </AnimatePresence>
             </div>
@@ -136,43 +88,87 @@ const title = (step: number) => {
     switch (step) {
         case LINE.line: return "The plan · line 1";
         case LINE.codes: return "UTF-8 · one number per character";
-        case LINE.hex: return "Hexadecimal · base 16";
-        case LINE.bits: return "Binary · base 2";
-        case LINE.number: return "The whole line, as one number";
-        case LINE.plaintext: return "Plaintext";
-        case LINE.cipher:
-        case LINE.key: return "Ciphertext · what Varga sees";
-        case LINE.handoff: return "The plan · and a page of random bits";
+        case LINE.lock: return "Plaintext → ? → ciphertext";
         default: return "";
     }
 };
 
-const working = (step: number, v: number, guess: Uint8Array): ReactNode => {
-    const n = nibbles(v);
+const working = (step: number): ReactNode => {
     switch (step) {
         case LINE.codes:
             return <Math>{String.raw`\text{V} \rightarrow 86 \qquad \text{A} \rightarrow 65 \qquad \text{space} \rightarrow 32`}</Math>;
-        case LINE.hex:
-            return <Math>{String.raw`${v} = ${n.hi} \times 16 + ${n.lo} \;\;\rightarrow\;\; \mathtt{${hex(v)}}`}</Math>;
-        case LINE.bits:
-            return (
-                <div className="space-y-2 text-sm lg:text-base">
-                    <Math>{String.raw`\mathtt{${n.hi.toString(16)}} = ${n.hiBits} \qquad \mathtt{${n.lo.toString(16)}} = ${n.loBits} \;\;\rightarrow\;\; ${n.hiBits}\,${n.loBits}`}</Math>
-                    <div className="text-sm text-[#70747d]">17 bytes × 8 = 136 bits</div>
-                </div>
-            );
-        case LINE.key:
-            return (
-                <div className="space-y-2">
-                    <div className="flex items-center justify-center gap-2 text-sm" style={{ color: color.red }}>
-                        <RoleGlyph role="varga" size={11} /> Same cipher, Varga&apos;s guess at the key:
-                    </div>
-                    <div className="font-mono text-base lg:text-xl tracking-[0.2em] text-[#70747d]">{Array.from(guess, printable).join("")}</div>
-                </div>
-            );
         default:
             return null;
     }
+};
+
+// Every pair of bits: plan bit, key bit, result
+const PAIRS = [[0, 0], [0, 1], [1, 0], [1, 1]] as const;
+
+// XOR's whole truth table. Grouped, the rows sort by result so each answer sits beside its two causes.
+// Tones follow the visual grammar: plain = outlined, secret (key) = ink fill, cipher = hatch.
+const XorTable = ({ grouped }: { grouped: boolean }) => {
+    const bit = (v: number, tone: "plain" | "secret" | "cipher") => (
+        <span
+            className="inline-flex items-center justify-center w-9 h-11 lg:w-14 lg:h-16"
+            style={{
+                background: tone === "secret" ? color.ink : color.paper,
+                color: tone === "secret" ? color.paper : color.ink,
+                backgroundImage: tone === "cipher" ? hatchLight : undefined,
+                outline: tone === "secret" ? "none" : `1px solid ${color.faint}`,
+                outlineOffset: -1,
+            }}
+        >
+            {v}
+        </span>
+    );
+    const op = (s: string) => <span className="text-[#70747d] text-lg lg:text-3xl">{s}</span>;
+    const row = ([a, b]: readonly [number, number]) => (
+        <motion.div
+            key={`${a}${b}`}
+            layoutId={`xor-${a}${b}`}
+            transition={{ layout: { duration: duration.base, ease } }}
+            className="flex items-center gap-2 lg:gap-4 font-mono tabular-nums text-xl lg:text-4xl"
+            aria-label={`${a} XOR ${b} = ${a ^ b}`}
+        >
+            {bit(a, "plain")}{op("⊕")}{bit(b, "secret")}{op("=")}{bit(a ^ b, "cipher")}
+        </motion.div>
+    );
+
+    return (
+        <motion.div className="flex flex-col items-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: duration.base, ease }}>
+            <div className={`${labelClass} mb-6 lg:mb-10 text-center h-4`}>
+                <AnimatePresence mode="wait">
+                    <motion.span key={String(grouped)} className="inline-block" {...enter}>{grouped ? "Every result · two ways to get it" : "XOR · ⊕ · one bit at a time"}</motion.span>
+                </AnimatePresence>
+            </div>
+
+            {grouped ? (
+                <div className="flex flex-col gap-6 lg:gap-10">
+                    {[1, 0].map((out) => (
+                        <div key={out} className="flex items-center gap-4 lg:gap-8">
+                            <div className="flex flex-col gap-2 lg:gap-3">{PAIRS.filter(([a, b]) => (a ^ b) === out).map(row)}</div>
+                            <motion.div
+                                className="text-sm lg:text-base text-[#70747d] max-w-[8rem] lg:max-w-[11rem] border-l border-[#c4c7cc] pl-3 lg:pl-5 py-2"
+                                initial={{ opacity: 0, x: -8 }}
+                                animate={{ opacity: 1, x: 0 }}
+                                transition={{ delay: duration.base, duration: duration.base, ease }}
+                            >
+                                A <span className="font-mono text-[#171717]">{out}</span> could come from a plan bit of 0 or of 1
+                            </motion.div>
+                        </div>
+                    ))}
+                </div>
+            ) : (
+                <div className="flex flex-col gap-2 lg:gap-3">
+                    <div className={`${labelClass} !text-[9px] lg:!text-[11px] grid grid-cols-[2.25rem_1.5rem_2.25rem_1.5rem_2.25rem] lg:grid-cols-[3.5rem_2.5rem_3.5rem_2.5rem_3.5rem] gap-x-2 lg:gap-x-4 text-center`}>
+                        <span>Plan</span><span /><span>Key</span><span /><span>Out</span>
+                    </div>
+                    {PAIRS.map(row)}
+                </div>
+            )}
+        </motion.div>
+    );
 };
 
 // Chapter 01's last frame, so the hand-off is seamless: Exhibit 7's first byte, opened up

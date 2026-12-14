@@ -72,7 +72,7 @@ const steps: StageStep[] = [
         kind: "body",
         content: (
             <>
-                <p>By the end, you&apos;ll know how, and you&apos;ll be able to open Exhibit 7 yourself.</p>
+                <p>By the end, you&apos;ll know how.</p>
                 <p className="text-[#70747d]">But first, the most basic question of all: what does a message look like to a machine?</p>
             </>
         ),

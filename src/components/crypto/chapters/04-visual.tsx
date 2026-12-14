@@ -1,559 +1,289 @@
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { ReactNode, useMemo } from "react";
 import TeX from "../../math";
+import { KeyChip } from "../key-chip";
 import { RoleGlyph } from "../glyph";
-import { Cells, printable } from "../cells";
-import { Control } from "../figure";
-import { PixelView } from "../figures/pixels";
-import { BitmapView } from "../figures/bitmap";
 import { color, duration, ease, hatchLight, labelClass } from "../tokens";
-import { FloorPlanAndKey } from "./03-visual";
-import { SBOX, avalanche, encryptBlock, gfInverse, mixTerms, roundStates, traceBlock, xtime } from "@/lib/crypto-math/aes";
-import {
-    DRIVER_LINE, KEY, PLAN_BLOCK, ROUND_KEYS, blockMask, distinctBlocks, driverCipher, driverKeystream, floorPlanImage, planTrace,
-} from "@/lib/crypto-math/aes-demo";
-import { flipBit } from "@/lib/crypto-math/otp";
-import { PLAN_LINE, encode, hex } from "@/lib/crypto-math/plan-line";
+import { PLAN_LINE, hex } from "@/lib/crypto-math/plan-line";
+import { substituted } from "@/lib/crypto-math/sbox-demo";
+import { KEY, NONCE_1, NONCE_2, NONCE_3, counterBlocks, keystreamPictures, planLine } from "@/lib/crypto-math/nonce-demo";
+import { Op, Pic, Row, Silhouette, enter } from "./03-visual";
 
 // Step indices of chapter 04's stage (kept in one place so text and visual stay in sync)
-export const AES = {
-    key: 0,
-    block: 1,
-    addKey: 2,
-    sub: 3,
-    shift: 4,
-    mix: 5,
-    roundKey: 6,
-    rounds: 7,
-    avalanche: 8,
-    repeat: 9,
-    ecb: 10,
-    varga: 11,
-    ctr: 12,
-    compare: 13,
-    handoff: 14,
+export const STEP = {
+    recap: 0,
+    idea: 1,
+    public: 2,
+    ctr: 3,
+    choose: 4,
+    reuse: 5,
+    counter: 6,
+    everywhere: 7,
+    sharing: 8,
 } as const;
 
-const enter = { initial: { opacity: 0, y: 12 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: -8 }, transition: { duration: duration.base, ease } };
-const x = (b: number) => String.raw`\mathtt{${hex(b)}}`;
+const sceneFor = (step: number) => String(step);
 
-// Trace of the plan's first block: 0 input, 1 after the first AddRoundKey, then round 1's moves
-const T = { input: 0, key0: 1, sub: 2, shift: 3, mix: 4, key1: 5 } as const;
+const title = (step: number) => {
+    switch (step) {
+        case STEP.recap: return "Same key · equal bytes still match";
+        case STEP.idea: return "One key · a new nonce per message";
+        case STEP.public: return "What Varga intercepts";
+        case STEP.ctr: return "Counter mode · growing a keystream";
+        case STEP.choose: return "Picking a nonce";
+        case STEP.reuse: return "The same nonce, twice";
+        case STEP.counter: return "Inside one message";
+        case STEP.everywhere: return "AES, in real life";
+        case STEP.sharing: return "But first, the key";
+        default: return "";
+    }
+};
 
-// One pinned visual for the whole chapter. It opens on chapter 03's last frame (the floor plan and one
-// short key), takes 16 bytes of the plan through AES move by move and round by round, flips one bit
-// for the avalanche, then encrypts the floor plan in ECB (the outline leaks) and in CTR (it doesn't).
-// It ends on the Driver's line sealed in CTR (→ chapter 05).
-export const AesVisual = ({ step }: { step: number }) => {
-    const trace = useMemo(() => planTrace(), []);
-    const group =
-        step === AES.key ? "key"
-        : step === AES.block ? "block"
-        : step <= AES.roundKey ? "move"
-        : step === AES.rounds ? "rounds"
-        : step === AES.avalanche ? "avalanche"
-        : step <= AES.compare ? `image-${step}`
-        : "handoff";
+const keyHex = Array.from(KEY, hex).join("");
+const bytesHex = (b: Uint8Array) => Array.from(b, hex).join("");
+// Long byte strings shortened for display: first and last few bytes
+const short = (b: Uint8Array, head = 4, tail = 2) => `${bytesHex(b.slice(0, head))}…${bytesHex(b.slice(-tail))}`;
+
+// One pinned visual for the chapter: the silhouette, the nonce idea, counter mode, then Varga's
+// trick failing with fresh nonces and working again with a reused one.
+export const NonceVisual = ({ step }: { step: number }) => {
+    const data = useMemo(() => ({ sub: substituted(), ks: keystreamPictures() }), []);
+    const scene = sceneFor(step);
 
     return (
-        <div className="w-full max-w-3xl">
-            <div className={`${labelClass} mb-3 lg:mb-10 text-center h-4`}>
+        <div className="w-full max-w-3xl flex flex-col items-center">
+            <div className={`${labelClass} mb-4 lg:mb-10 text-center h-4`}>
                 <AnimatePresence mode="wait">
                     <motion.span key={title(step)} className="inline-block" {...enter}>{title(step)}</motion.span>
                 </AnimatePresence>
             </div>
-            <AnimatePresence mode="wait" initial={false}>
-                <motion.div key={group} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: duration.fast, ease }}>
-                    {group === "key" && <FloorPlanAndKey />}
-                    {group === "block" && <Block />}
-                    {group === "move" && <Move step={step} trace={trace} />}
-                    {group === "rounds" && <Rounds />}
-                    {group === "avalanche" && <Avalanche />}
-                    {group.startsWith("image") && <Images step={step} />}
-                    {group === "handoff" && <Handoff />}
+            <AnimatePresence mode="wait">
+                <motion.div key={scene} className="w-full flex flex-col items-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: duration.fast, ease }}>
+                    {step === STEP.recap && <Silhouette data={data.sub} />}
+                    {step === STEP.idea && <Idea />}
+                    {step === STEP.public && <Packet />}
+                    {step === STEP.ctr && <Counter />}
+                    {step === STEP.choose && <Choose />}
+                    {step === STEP.reuse && <Reuse data={data.ks} />}
+                    {step === STEP.counter && <StuckCounter data={data.ks} />}
+                    {step === STEP.everywhere && <Everywhere />}
+                    {step === STEP.sharing && <Sharing />}
                 </motion.div>
             </AnimatePresence>
         </div>
     );
 };
 
-const title = (step: number) => {
-    switch (step) {
-        case AES.key: return "The floor plan · and one short key";
-        case AES.block: return "One block · 16 bytes · the state";
-        case AES.addKey: return "AddRoundKey · state ⊕ round key 0";
-        case AES.sub: return "SubBytes · every byte through the S-box";
-        case AES.shift: return "ShiftRows · row r moves r places left";
-        case AES.mix: return "MixColumns · each column blended";
-        case AES.roundKey: return "AddRoundKey · round key 1";
-        case AES.rounds: return "AES-256 · 14 rounds";
-        case AES.avalanche: return "One bit in · about half out";
-        case AES.repeat: return "The floor plan as an image · 16-byte blocks";
-        case AES.ecb: return "ECB · each block encrypted on its own";
-        case AES.varga: return "An intercepted attachment, drawn as pixels";
-        case AES.ctr: return "CTR · AES grows a page from a counter";
-        case AES.compare: return "The same floor plan · ECB and CTR";
-        case AES.handoff: return "The Driver's line · sealed in CTR";
-        default: return "";
-    }
-};
+// ---- Small pieces ----
 
-// ---- The state grid ----
-
-type Tone = "plain" | "secret" | "cipher";
-
-type GridProps = {
-    bytes: Uint8Array;
-    tone: Tone;
-    // Where byte i sits; default is FIPS-197 column-major (row i % 4, column ⌊i / 4⌋)
-    place?: (i: number) => [number, number];
-    // Bytes drawn at full strength (others fade); undefined = all
-    lit?: (i: number) => boolean;
-    // Bytes with a heavy outline
-    ring?: (i: number) => boolean;
-    onFocus?: (i: number) => void;
-    chars?: boolean;
-    label: string;
-};
-
-const home = (i: number): [number, number] => [i % 4, Math.floor(i / 4)];
-
-// 16 cells, absolutely positioned so ShiftRows can slide them. Values cross-fade when they change.
-const Grid = ({ bytes, tone, place = home, lit, ring, onFocus, chars, label }: GridProps) => (
-    <div className="relative w-[104px] h-[104px] lg:w-[176px] lg:h-[176px] xl:w-[208px] xl:h-[208px] shrink-0" role="img" aria-label={label}>
-        {Array.from(bytes, (b, i) => {
-            const [r, c] = place(i);
-            const on = lit ? lit(i) : true;
-            const style =
-                tone === "secret" ? { background: color.ink, color: color.paper }
-                : tone === "cipher" ? { backgroundImage: hatchLight, outline: `1px solid ${color.faint}`, outlineOffset: -1 }
-                : { outline: `1px solid ${color.faint}`, outlineOffset: -1 };
-            return (
-                <motion.div
-                    key={i}
-                    className="absolute w-1/4 h-1/4 p-[1.5px] lg:p-[3px]"
-                    initial={false}
-                    animate={{ left: `${c * 25}%`, top: `${r * 25}%`, opacity: on ? 1 : 0.2 }}
-                    transition={{ duration: duration.base, ease }}
-                    onMouseEnter={onFocus && (() => onFocus(i))}
-                    onClick={onFocus && (() => onFocus(i))}
-                >
-                    <div
-                        className="relative w-full h-full flex flex-col items-center justify-center font-mono tabular-nums text-[11px] lg:text-lg xl:text-xl leading-none"
-                        style={{ ...style, boxShadow: ring?.(i) ? `0 0 0 2px ${color.ink}` : undefined, transition: "box-shadow 0.3s" }}
-                    >
-                        <motion.span key={b} className="whitespace-nowrap" initial={{ opacity: 0.2, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: duration.fast, ease, delay: i * 0.01 }}>
-                            {hex(b)}
-                        </motion.span>
-                        {chars && <span className="hidden lg:block mt-1 text-[10px] text-[#70747d] font-sans">{printable(b)}</span>}
-                    </div>
-                </motion.div>
-            );
-        })}
-    </div>
-);
-
-const Op = ({ children }: { children: ReactNode }) => <span className="text-base lg:text-3xl text-[#70747d] px-0.5 lg:px-1">{children}</span>;
-
-const Labelled = ({ label, children }: { label: string; children: ReactNode }) => (
-    <div className="flex flex-col items-center gap-1.5 lg:gap-3">
-        {children}
-        <span className="text-[9px] lg:text-[11px] uppercase tracking-[0.15em] text-[#70747d] text-center">{label}</span>
-    </div>
-);
-
-// ---- Step 1: the first 16 bytes of the plan line, written column by column into the state ----
-
-const Block = () => {
-    const chars = Array.from(PLAN_LINE);
-    return (
-        <div className="flex flex-col items-center gap-4 lg:gap-8">
-            <div className="text-2xl lg:text-5xl tracking-tight">
-                {chars.slice(0, 16).join("")}
-                <span className="text-[#c4c7cc]">{chars.slice(16).join("")}</span>
-            </div>
-            <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: duration.base, ease, delay: 0.3 }}>
-                <Grid bytes={PLAN_BLOCK} tone="plain" chars label="The first 16 bytes of the plan line, column by column in a 4 by 4 grid" />
-            </motion.div>
-            <div className="text-sm text-[#70747d] text-center">byte 1 top left, then down each column · the last “0” waits for block 2</div>
-        </div>
-    );
-};
-
-// ---- Steps 2–6: the four moves, one at a time, on round 1 ----
-
-const Move = ({ step, trace }: { step: number; trace: ReturnType<typeof planTrace> }) => {
-    const [focus, setFocus] = useState(0);
-    const s = (k: number) => trace[k].state;
-
-    if (step === AES.shift) return <Shift before={s(T.sub)} />;
-
-    const [before, after, key, working] =
-        step === AES.addKey ? [s(T.input), s(T.key0), ROUND_KEYS[0], addWorking(s(T.input)[focus], ROUND_KEYS[0][focus], s(T.key0)[focus])]
-        : step === AES.sub ? [s(T.key0), s(T.sub), undefined, subWorking(s(T.key0)[focus])]
-        : step === AES.mix ? [s(T.shift), s(T.mix), undefined, mixWorking(s(T.shift), focus)]
-        : [s(T.mix), s(T.key1), ROUND_KEYS[1], addWorking(s(T.mix)[focus], ROUND_KEYS[1][focus], s(T.key1)[focus])];
-
-    const mix = step === AES.mix;
-    const col = Math.floor(focus / 4);
-    const beforeTone: Tone = step === AES.addKey ? "plain" : "cipher";
-
-    return (
-        <div className="flex flex-col items-center gap-2 lg:gap-8">
-            <div className="flex items-center gap-1 lg:gap-3">
-                <Labelled label={step === AES.addKey ? "state · the plan" : "state"}>
-                    <Grid bytes={before} tone={beforeTone} chars={step === AES.addKey} onFocus={mix ? undefined : setFocus}
-                        lit={mix ? (i) => Math.floor(i / 4) === col : undefined} ring={(i) => !mix && i === focus} label="State before" />
-                </Labelled>
-                {key ? (
-                    <>
-                        <Op>⊕</Op>
-                        <Labelled label={`round key ${step === AES.addKey ? 0 : 1}`}>
-                            <Grid bytes={key} tone="secret" ring={(i) => i === focus} label="Round key" onFocus={setFocus} />
-                        </Labelled>
-                        <Op>=</Op>
-                    </>
-                ) : (
-                    <Op>{step === AES.sub ? "S →" : "→"}</Op>
-                )}
-                <Labelled label={step === AES.roundKey ? "end of round 1" : "state"}>
-                    <Grid bytes={after} tone="cipher" onFocus={setFocus} ring={(i) => i === focus} lit={mix ? (i) => Math.floor(i / 4) === col : undefined} label="State after" />
-                </Labelled>
-                {step === AES.sub && <SboxMap focus={before[focus]} />}
-            </div>
-            <div className="min-h-[3.5rem] lg:min-h-[4.5rem] text-center text-[13px] lg:text-lg">
-                {working}
-                {step === AES.roundKey && <RoundKeyStrip />}
-            </div>
-        </div>
-    );
-};
-
-const addWorking = (a: number, k: number, out: number) => <TeX>{String.raw`${x(a)} \oplus ${x(k)} = ${x(out)}`}</TeX>;
-
-const subWorking = (b: number) => (
-    <div className="space-y-1">
-        <TeX>{String.raw`S(${x(b)}) = ${x(SBOX[b])}`}</TeX>
-        <div className="text-[12px] lg:text-sm text-[#70747d]">
-            <TeX>{String.raw`${x(b)}^{-1} = ${x(gfInverse(b))} \;\text{in GF}(2^8),\; \text{then bits shuffled} \oplus \mathtt{63}`}</TeX>
-        </div>
-    </div>
-);
-
-const mixWorking = (s: Uint8Array, i: number) => {
-    const r = i % 4, c = Math.floor(i / 4);
-    const t = mixTerms(s, r, c);
-    const out = t.reduce((a, v) => a ^ v.product, 0);
-    const two = t.find((v) => v.coef === 2)!;
-    const coef = (k: number) => (k === 1 ? "" : `${k} \\cdot `);
-    return (
-        <div className="space-y-1 overflow-x-auto max-w-[92vw]">
-            <div className="whitespace-nowrap">
-                <TeX>{String.raw`${t.map((v) => `${coef(v.coef)}${x(v.input)}`).join(" \\oplus ")} = ${t.map((v) => x(v.product)).join(" \\oplus ")} = ${x(out)}`}</TeX>
-            </div>
-            <div className="text-[12px] lg:text-sm text-[#70747d] whitespace-nowrap">
-                <TeX>{String.raw`2 \cdot ${x(two.input)} = ${x(two.input)} \ll 1 ${two.input & 0x80 ? String.raw`\oplus \mathtt{1b}` : ""} = ${x(xtime(two.input))}`}</TeX>
-                <span className="ml-3">· hover a byte on the right</span>
-            </div>
-        </div>
-    );
-};
-
-// The S-box as a 16 × 16 map: row = high hex digit, column = low. The looked-up entry is inked.
-const SboxMap = ({ focus }: { focus: number }) => (
-    <div className="hidden lg:flex flex-col items-center gap-3 ml-6">
-        <div className="grid grid-cols-[repeat(16,minmax(0,1fr))] gap-px" aria-label={`The S-box: entry ${hex(focus)} is ${hex(SBOX[focus])}`}>
-            {Array.from(SBOX, (_, b) => {
-                const hit = b === focus;
-                const line = b >> 4 === focus >> 4 || (b & 15) === (focus & 15);
-                return <span key={b} className="w-2 h-2" style={{ background: hit ? color.ink : line ? color.faint : color.wash, transition: "background 0.3s" }} />;
-            })}
-        </div>
-        <span className="text-[11px] uppercase tracking-[0.15em] text-[#70747d]">S-box · row {hex(focus)[0]} · column {hex(focus)[1]}</span>
-    </div>
-);
-
-// ShiftRows on one grid: the cells slide, after a beat
-const Shift = ({ before }: { before: Uint8Array }) => {
-    const reduced = useReducedMotion();
-    const [moved, setMoved] = useState(!!reduced);
-    useEffect(() => {
-        if (reduced) return;
-        const id = setTimeout(() => setMoved(true), 700);
-        return () => clearTimeout(id);
-    }, [reduced]);
-    const place = (i: number): [number, number] => {
-        const [r, c] = home(i);
-        return moved ? [r, (c - r + 4) % 4] : [r, c];
-    };
-    return (
-        <div className="flex flex-col items-center gap-3 lg:gap-8">
-            <div className="flex items-center gap-2 lg:gap-6">
-                <Grid bytes={before} tone="cipher" place={place} label="ShiftRows: row r moves r places to the left" />
-                <div className="h-[104px] lg:h-[176px] xl:h-[208px] flex flex-col font-mono text-[11px] lg:text-sm text-[#70747d]">
-                    {[0, 1, 2, 3].map((r) => <span key={r} className="h-1/4 flex items-center">← {r}</span>)}
-                </div>
-            </div>
-            <div className="min-h-[3.5rem] lg:min-h-[4.5rem] text-center text-sm lg:text-base text-[#70747d]">Each column now holds one byte from every old column</div>
-        </div>
-    );
-};
-
-const RoundKeyStrip = () => (
-    <div className="mt-2 lg:mt-4 flex flex-col items-center gap-1.5">
-        <div className="flex gap-[3px] lg:gap-1">
-            {ROUND_KEYS.map((k, r) => (
-                <span key={r} className="w-3 h-4 lg:w-5 lg:h-6" style={{ background: r <= 1 ? color.ink : "transparent", border: `1.5px solid ${color.ink}` }} title={`Round key ${r}: ${Array.from(k, hex).join("")}`} />
-            ))}
-        </div>
-        <span className="text-[11px] lg:text-xs text-[#70747d]">32-byte key → {ROUND_KEYS.length} round keys · {ROUND_KEYS.length * 16} bytes</span>
-    </div>
-);
-
-// ---- Steps 7–8: all the rounds, then the avalanche ----
-
-// Plays 0 → n once on entering (unless motion is reduced); any click takes over
-const usePlay = (n: number, key: unknown = null) => {
-    const reduced = useReducedMotion();
-    const [r, setR] = useState(reduced ? n : 0);
-    const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
-    const stop = () => { timers.current.forEach(clearTimeout); timers.current = []; };
-    useEffect(() => {
-        stop();
-        if (reduced) { setR(n); return; }
-        setR(0);
-        timers.current = Array.from({ length: n }, (_, i) => setTimeout(() => setR(i + 1), 500 + i * 200));
-        return stop;
-    }, [n, reduced, key]);
-    const pick = useCallback((v: number) => { stop(); setR(v); }, []);
-    return [r, pick] as const;
-};
-
-const Ticks = ({ n, value, onPick, bars }: { n: number; value: number; onPick: (r: number) => void; bars?: number[] }) => (
-    <div className="flex items-end justify-center gap-[3px] lg:gap-1.5">
-        {Array.from({ length: n + 1 }, (_, r) => (
-            <button
-                key={r}
-                type="button"
-                onClick={() => onPick(r)}
-                onMouseEnter={() => onPick(r)}
-                className="cursor-none flex flex-col items-center gap-1"
-                aria-label={`Round ${r}`}
-            >
-                {bars && (
-                    <span className="relative w-3.5 lg:w-6 h-8 lg:h-20 flex items-end">
-                        <motion.span
-                            className="w-full"
-                            animate={{ height: `${(bars[r] / 128) * 100}%`, backgroundColor: r === value ? color.ink : color.faint }}
-                            transition={{ duration: duration.fast, ease }}
-                        />
-                    </span>
-                )}
-                <span className={`${bars ? "hidden lg:block" : ""} w-3.5 lg:w-6 text-center font-mono text-[9px] lg:text-[11px] tabular-nums ${r === value ? "text-[#171717]" : "text-[#c4c7cc]"}`}>{r}</span>
-            </button>
-        ))}
-    </div>
-);
-
-const Rounds = () => {
-    const states = useMemo(() => roundStates(planTrace()), []);
-    const n = states.length - 1;
-    const [r, pick] = usePlay(n);
-    return (
-        <div className="flex flex-col items-center gap-3 lg:gap-8">
-            <div className="flex items-center gap-2 lg:gap-6">
-                <Labelled label="in">
-                    <Grid bytes={PLAN_BLOCK} tone="plain" chars label="The plan's first block" />
-                </Labelled>
-                <Op>→</Op>
-                <Labelled label={r === n ? "ciphertext" : `after round ${r}`}>
-                    <Grid bytes={states[r]} tone="cipher" label={`The state after round ${r}`} />
-                </Labelled>
-            </div>
-            <div className="space-y-2">
-                <Ticks n={n} value={r} onPick={pick} />
-                <div className="text-center text-[11px] lg:text-xs text-[#70747d]">round · tap or hover to scrub</div>
-            </div>
-        </div>
-    );
-};
-
-const Avalanche = () => {
-    const [flip, setFlip] = useState(7); // bit index 0…127 of the block; 7 = last bit of V
-    const data = useMemo(() => {
-        const twin = flipBit(PLAN_BLOCK, flip >> 3, flip & 7);
-        return {
-            twin,
-            a: roundStates(planTrace()),
-            b: roundStates(traceBlock(KEY, twin, ROUND_KEYS)),
-            diff: avalanche(KEY, PLAN_BLOCK, twin),
-        };
-    }, [flip]);
-    const n = data.diff.length - 1;
-    const [r, pick] = usePlay(n, flip);
-    const differs = (i: number) => data.a[r][i] !== data.b[r][i];
-    const text = (b: Uint8Array) => Array.from(b, (c) => (c === 0x20 ? " " : printable(c))).join("");
-
-    return (
-        <div className="flex flex-col items-center gap-2 lg:gap-6">
-            <div className="flex items-center gap-3 lg:gap-8">
-                <Labelled label={text(PLAN_BLOCK)}>
-                    <Grid bytes={data.a[r]} tone="cipher" label={`${PLAN_LINE.slice(0, 16)} after round ${r}`} />
-                </Labelled>
-                <Labelled label={text(data.twin)}>
-                    <Grid bytes={data.b[r]} tone="cipher" ring={differs} label={`The one-bit twin after round ${r}; differing bytes outlined`} />
-                </Labelled>
-            </div>
-            <div className="flex flex-col items-center gap-1">
-                <Ticks n={n} value={r} onPick={pick} bars={data.diff} />
-                <div className="text-center text-[11px] lg:text-sm text-[#70747d]">
-                    after round {r}: <span className="text-[#171717] font-mono tabular-nums">{data.diff[r]}</span> of 128 bits differ
-                    <button type="button" className="lg:hidden ml-3 text-[10px] uppercase tracking-[0.15em] text-[#171717] underline underline-offset-4" onClick={() => setFlip((f) => (f * 37 + 53) % 128)}>Flip another</button>
-                </div>
-            </div>
-            <div className="hidden lg:block"><Control onClick={() => setFlip((f) => (f * 37 + 53) % 128)}>Flip a different bit</Control></div>
-        </div>
-    );
-};
-
-// ---- Steps 9–13: the floor plan, in ECB and in CTR ----
-
-const Frame = ({ label, tone = "ink", children }: { label: ReactNode; tone?: "ink" | "red"; children: ReactNode }) => (
-    <div className="space-y-1 lg:space-y-2">
-        <div className="border" style={{ borderColor: tone === "red" ? color.red : color.faint }}>{children}</div>
-        <div className="text-center text-[9px] lg:text-[11px] uppercase tracking-[0.15em]" style={{ color: tone === "red" ? color.red : color.muted }}>{label}</div>
-    </div>
-);
-
-// On mobile only the first 8 bytes fit; the rest are elided
-const HexStrip = ({ bytes, tone }: { bytes: Uint8Array; tone: Tone }) => (
-    <span className="inline-flex gap-px">
-        {Array.from(bytes, (b, i) => (
-            <span
-                key={i}
-                className={`w-[18px] lg:w-6 text-center font-mono text-[9px] lg:text-xs tabular-nums py-0.5 ${i >= 8 ? "hidden lg:inline-block" : ""}`}
-                style={tone === "secret" ? { background: color.ink, color: color.paper } : tone === "cipher" ? { backgroundImage: hatchLight, outline: `1px solid ${color.faint}`, outlineOffset: -1 } : {}}
-            >
-                {hex(b)}
-            </span>
-        ))}
-        {bytes.length > 8 && <span className="lg:hidden w-4 text-center text-[9px] text-[#70747d]">…</span>}
+// A public value: outlined, monospace (the visual grammar's "public" tone)
+const Public = ({ label, value }: { label: string; value: string }) => (
+    <span className="inline-flex items-center gap-2 px-2.5 py-1 text-[10px] lg:text-xs" style={{ border: `1.5px solid ${color.ink}` }}>
+        <span className="uppercase tracking-[0.15em]">{label}</span>
+        <span className="font-mono">{value}</span>
     </span>
 );
 
-const Images = ({ step }: { step: number }) => {
-    const img = useMemo(() => floorPlanImage(), []);
-    const { width: w, height: h } = img;
-    const mask = useMemo(() => blockMask(img.ecb, img.width, img.height), [img]);
-    const view = (bytes: Uint8Array, tone: "ink" | "cipher" | "red", label: string) => <PixelView bytes={bytes} width={w} height={h} tone={tone} label={label} />;
+// Ciphertext: hatched, monospace
+const Sealed = ({ value }: { value: string }) => (
+    <span className="inline-flex items-center px-2.5 py-1 font-mono text-[10px] lg:text-xs" style={{ backgroundImage: hatchLight, outline: `1px solid ${color.faint}` }}>{value}</span>
+);
 
-    if (step === AES.repeat) {
-        const white = img.pixels.slice(0, 16);
-        return (
-            <div className="flex flex-col items-center gap-3 lg:gap-6">
-                <div className="w-full max-w-[11rem] lg:max-w-md">
-                    <Frame label={`${w} × ${h} pixels · 4 bytes each · ${img.pixels.length.toLocaleString("en-GB")} bytes`}>{view(img.pixels, "ink", "The museum floor plan")}</Frame>
-                </div>
-                <div className="text-sm lg:text-base text-center">
-                    {img.blocks.toLocaleString("en-GB")} blocks · only <span className="font-mono">{distinctBlocks(img.pixels)}</span> different
-                </div>
-                <div className="flex flex-col items-center gap-1 lg:gap-2 text-[11px] lg:text-sm">
-                    <span className="text-[#70747d]">four white pixels</span>
-                    <HexStrip bytes={white} tone="plain" />
-                    <span className="text-[#70747d]">AES · same key ↓ every time</span>
-                    <HexStrip bytes={encryptBlock(KEY, white, ROUND_KEYS)} tone="cipher" />
-                </div>
-            </div>
-        );
-    }
+const Arrow = () => <span className="text-[#70747d] text-sm lg:text-xl px-1">→</span>;
 
-    if (step === AES.ecb || step === AES.compare) {
-        const ecb = step === AES.ecb;
-        return (
-            <div className="space-y-3 lg:space-y-6">
-                <div className="grid grid-cols-2 gap-3 lg:gap-8 max-w-[22rem] lg:max-w-2xl mx-auto">
-                    {ecb ? (
-                        <Frame label="plan">{view(img.pixels, "ink", "The museum floor plan")}</Frame>
-                    ) : (
-                        <Frame label="ECB" tone="red">{view(img.ecb, "cipher", "The floor plan encrypted in ECB mode: the outline shows")}</Frame>
-                    )}
-                    {ecb ? (
-                        <Frame label="ECB · encrypted">{view(img.ecb, "cipher", "The floor plan encrypted in ECB mode")}</Frame>
-                    ) : (
-                        <Frame label="CTR">{view(img.ctr, "cipher", "The floor plan encrypted in CTR mode: noise")}</Frame>
-                    )}
-                </div>
-                <div className="text-center text-sm lg:text-base text-[#70747d]">
-                    {ecb ? (
-                        <>distinct blocks in: <span className="font-mono text-[#171717]">{distinctBlocks(img.pixels)}</span> · out: <span className="font-mono text-[#171717]">{distinctBlocks(img.ecb)}</span></>
-                    ) : (
-                        <>distinct blocks · ECB <span className="font-mono text-[#171717]">{distinctBlocks(img.ecb)}</span> · CTR <span className="font-mono text-[#171717]">{distinctBlocks(img.ctr).toLocaleString("en-GB")}</span> of {img.blocks.toLocaleString("en-GB")}</>
-                    )}
-                </div>
-            </div>
-        );
-    }
+const Plus = () => <span className="text-[#70747d] text-sm lg:text-xl">+</span>;
 
-    if (step === AES.varga) {
-        return (
-            <div className="flex flex-col items-center gap-3 lg:gap-6">
-                <div className="grid grid-cols-[2fr_auto_3fr] items-center gap-2 lg:gap-4 w-full max-w-[22rem] lg:max-w-2xl">
-                    <Frame label="the bytes as pixels">{view(img.ecb, "cipher", "The intercepted ECB ciphertext drawn as pixels")}</Frame>
-                    <span className="text-[10px] lg:text-xs text-[#70747d] text-center leading-tight">commonest<br />block<br />→ white</span>
-                    <Frame tone="red" label={<span className="inline-flex items-center gap-2"><RoleGlyph role="varga" size={10} /> Varga&apos;s render</span>}>
-                        <BitmapView bitmap={mask} tone="red" label="Varga's render: every block that isn't the most common one, in red. The outline of a building." />
-                    </Frame>
-                </div>
-                <div className="text-sm text-center" style={{ color: color.red }}>Not one byte decrypted. The shape came through anyway.</div>
-            </div>
-        );
-    }
+const Note = ({ children, delay = 0.8 }: { children: ReactNode; delay?: number }) => (
+    <motion.div className="text-xs lg:text-sm text-[#70747d] text-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay, duration: duration.base, ease }}>{children}</motion.div>
+);
 
-    // CTR: AES encrypts a counter, never the plan, and the output is the page
+// ---- Scenes ----
+
+// The same message sealed twice, with the same key and two nonces: two unrelated ciphertexts
+const Idea = () => {
+    const a = planLine(NONCE_1).c;
+    const b = planLine(NONCE_2).c;
+    const row = (n: Uint8Array, c: Uint8Array, i: number) => (
+        <motion.div key={i} {...enter} transition={{ ...enter.transition, delay: i * 0.4 }} className="flex flex-wrap items-center justify-center gap-2 lg:gap-3">
+            <KeyChip kind="shared" role="architect" with="insider" label="Key" hex={keyHex} />
+            <Plus />
+            <Public label={`Nonce ${i + 1}`} value={short(n, 3, 1)} />
+            <Arrow />
+            <Sealed value={short(c, 5, 2)} />
+        </motion.div>
+    );
     return (
-        <div className="flex flex-col items-center gap-3 lg:gap-6">
-            <div className="space-y-1 lg:space-y-2">
-                {[0, 1, 2].map((i) => (
-                    <motion.div key={i} className="flex items-center gap-1.5 lg:gap-3 text-[10px] lg:text-sm" initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: duration.base, ease, delay: i * 0.25 }}>
-                        <span className="font-mono tabular-nums px-1 lg:px-1.5 py-0.5 border-[1.5px] border-[#171717] w-[3.5rem] lg:w-20 text-center">n ‖ {i}</span>
-                        <span className="text-[#70747d] whitespace-nowrap">→ AES<sub>k</sub> →</span>
-                        <HexStrip bytes={img.keystream.slice(16 * i, 16 * i + 16)} tone="secret" />
-                    </motion.div>
-                ))}
-                <div className="text-center text-[#70747d] leading-none">⋮</div>
-            </div>
-            <div className="grid grid-cols-[1fr_auto_1fr_auto_1fr] items-center gap-1.5 lg:gap-3 w-full max-w-[22rem] lg:max-w-2xl">
-                <Frame label="plan">{view(img.pixels, "ink", "The museum floor plan")}</Frame>
-                <Op>⊕</Op>
-                <Frame label="page">{view(img.keystream, "cipher", "The keystream: AES of the counters")}</Frame>
-                <Op>=</Op>
-                <Frame label="CTR">{view(img.ctr, "cipher", "The floor plan encrypted in CTR mode")}</Frame>
-            </div>
-            <div className="text-sm lg:text-base"><TeX>{String.raw`c_i = m_i \oplus \mathrm{AES}_k(n \,\|\, i)`}</TeX></div>
+        <div className="flex flex-col items-center gap-4 lg:gap-6">
+            <div className="text-base lg:text-2xl tracking-tight">{PLAN_LINE}</div>
+            {row(NONCE_1, a, 0)}
+            {row(NONCE_2, b, 1)}
+            <Note delay={1}>The same line, the same key: two unrelated ciphertexts</Note>
         </div>
     );
 };
 
-// ---- Step 14: hand-off to chapter 05 ----
-
-const Handoff = () => {
-    const data = useMemo(() => ({ ks: driverKeystream(), c: driverCipher(), m: encode(DRIVER_LINE) }), []);
+// What goes over the wire: the nonce in the clear, the ciphertext after it. The key stays home.
+const Packet = () => {
+    const { c } = planLine(NONCE_1);
     return (
-        <div className="flex flex-col items-center gap-3 lg:gap-8">
-            <Cells
-                chars={Array.from(DRIVER_LINE)}
-                bytes={data.m}
-                format="bin"
-                caption
-                rows={[
-                    { key: "page", bytes: data.ks, tone: "secret" },
-                    { key: "cipher", bytes: data.c, tone: "cipher" },
-                ]}
-                label={`${DRIVER_LINE}, its keystream and its ciphertext`}
-            />
-            <div className="flex items-center gap-2 text-sm" style={{ color: color.red }}>
-                <RoleGlyph role="varga" size={11} /> Varga sees the bottom row
+        <div className="flex flex-col items-center gap-5 lg:gap-8">
+            <motion.div {...enter} className="flex flex-col items-center gap-2">
+                <span className={labelClass}>Sent over the network</span>
+                <div className="flex items-stretch">
+                    <Public label="Nonce" value={bytesHex(NONCE_1)} />
+                    <Sealed value={bytesHex(c)} />
+                </div>
+                <div className="flex w-full justify-between text-[10px] lg:text-xs text-[#70747d]">
+                    <span>public · Varga reads it</span>
+                    <span>noise without the key</span>
+                </div>
+            </motion.div>
+            <motion.div {...enter} transition={{ ...enter.transition, delay: 0.6 }} className="flex flex-col items-center gap-2">
+                <KeyChip kind="shared" role="architect" with="insider" label="Key" hex={keyHex} />
+                <span className="text-[10px] lg:text-xs text-[#70747d]">never sent · only the Architect and the Insider have it</span>
+            </motion.div>
+        </div>
+    );
+};
+
+// AES(key, nonce ‖ counter) for counters 0, 1, 2: each buys 16 bytes of keystream
+const Counter = () => {
+    const blocks = counterBlocks(NONCE_1, 3);
+    return (
+        <div className="flex flex-col items-center gap-2.5 lg:gap-4">
+            {blocks.map(({ i, input, output }) => (
+                <motion.div key={i} {...enter} transition={{ ...enter.transition, delay: i * 0.4 }} className="flex items-center gap-1.5 lg:gap-3">
+                    <span className="inline-flex font-mono text-[10px] lg:text-sm" style={{ border: `1.5px solid ${color.ink}` }}>
+                        <span className="px-1.5 lg:px-2 py-1">{short(input.slice(0, 12), 3, 1)}</span>
+                        <span className="px-1.5 lg:px-2 py-1 font-semibold" style={{ background: color.wash, borderLeft: `1px solid ${color.ink}` }}>{bytesHex(input.slice(12))}</span>
+                    </span>
+                    <Arrow />
+                    <span className="inline-flex items-center px-2 py-1 text-[10px] lg:text-xs uppercase tracking-[0.15em] text-white" style={{ background: color.ink }}>AES · key</span>
+                    <Arrow />
+                    <span className="font-mono text-[10px] lg:text-sm px-1.5 py-1" style={{ background: color.ink, color: color.paper }}>{short(output, 4, 2)}</span>
+                </motion.div>
+            ))}
+            <div className="flex w-full max-w-md justify-between text-[10px] lg:text-xs text-[#70747d] px-1">
+                <span>nonce ‖ <span className="text-[#171717]">counter</span></span>
+                <span>16 bytes of keystream each</span>
             </div>
+            <Note delay={1.4}>Laid end to end: as much keystream as the message needs</Note>
+        </div>
+    );
+};
+
+// Two ways to never repeat: count, or pick at random from 2^96
+const Choose = () => {
+    const counted = [1, 2, 3].map((n) => {
+        const b = new Uint8Array(12);
+        new DataView(b.buffer).setUint32(8, n);
+        return b;
+    });
+    const random = [NONCE_1, NONCE_2, NONCE_3];
+    const column = (name: string, list: Uint8Array[], delay: number) => (
+        <motion.div {...enter} transition={{ ...enter.transition, delay }} className="flex flex-col items-center gap-1.5 lg:gap-2">
+            <span className={labelClass}>{name}</span>
+            {list.map((b, i) => <Public key={i} label={`#${i + 1}`} value={short(b, 2, 3)} />)}
+            <span className="font-mono text-[10px] lg:text-xs text-[#70747d]">…</span>
+        </motion.div>
+    );
+    return (
+        <div className="flex flex-col items-center gap-5 lg:gap-8">
+            <div className="flex flex-wrap justify-center gap-8 lg:gap-14">
+                {column("Count", counted, 0)}
+                {column("Random", random, 0.4)}
+            </div>
+            <motion.div {...enter} transition={{ ...enter.transition, delay: 0.9 }} className="text-sm lg:text-xl"><TeX>{String.raw`2^{96} \approx 79\,000\,000\,000\,000\,000\,000\,000\,000\,000`}</TeX></motion.div>
+        </div>
+    );
+};
+
+// Same nonce for both drawings: one keystream under both, and it cancels in c₁ ⊕ c₂
+const Reuse = ({ data }: { data: ReturnType<typeof keystreamPictures> }) => (
+    <div className="flex flex-col items-center gap-3 lg:gap-5">
+        <Row>
+            <Pic bitmap={data.m1} label="Floor plan" /><Op>⊕</Op><Pic bitmap={data.counting} label="Keystream · nonce 1" /><Op>=</Op><Pic bitmap={data.c1} label="c₁" tone="cipher" />
+        </Row>
+        <Row>
+            <Pic bitmap={data.m2} label="Escape route" /><Op>⊕</Op><Pic bitmap={data.counting} label="Keystream · nonce 1" /><Op>=</Op><Pic bitmap={data.c2} label="c₂" tone="cipher" />
+        </Row>
+        <motion.div {...enter} transition={{ ...enter.transition, delay: 0.8 }}>
+            <Row>
+                <Pic bitmap={data.c1} label="c₁" tone="cipher" /><Op>⊕</Op><Pic bitmap={data.c2} label="c₂" tone="cipher" /><Op>=</Op><Pic bitmap={data.overlay} label="Both drawings" tone="red" />
+            </Row>
+        </motion.div>
+    </div>
+);
+
+// One message, counter stuck at 0 vs counting: the stuck keystream repeats every row and the plan shows
+const StuckCounter = ({ data }: { data: ReturnType<typeof keystreamPictures> }) => (
+    <div className="flex flex-col items-center gap-3 lg:gap-5">
+        <div className="flex flex-col items-center gap-1">
+            <span className={labelClass}>Counter stuck at 0</span>
+            <Row>
+                <Pic bitmap={data.m1} label="Floor plan" /><Op>⊕</Op><Pic bitmap={data.stuck} label="Same 16 bytes, repeated" /><Op>=</Op><Pic bitmap={data.sealedStuck} label="Plan shows through" tone="red" />
+            </Row>
+        </div>
+        <motion.div {...enter} transition={{ ...enter.transition, delay: 0.8 }} className="flex flex-col items-center gap-1">
+            <span className={labelClass}>Counter 0, 1, 2…</span>
+            <Row>
+                <Pic bitmap={data.m1} label="Floor plan" /><Op>⊕</Op><Pic bitmap={data.counting} label="New 16 bytes each block" /><Op>=</Op><Pic bitmap={data.sealedCounting} label="Noise" tone="cipher" />
+            </Row>
+        </motion.div>
+    </div>
+);
+
+// Where the reader already uses this every day
+const Everywhere = () => {
+    const uses = [
+        { name: "https://", what: "every secure website" },
+        { name: "Signal", what: "messages" },
+        { name: "WhatsApp", what: "messages" },
+    ];
+    return (
+        <div className="flex flex-col items-stretch gap-2.5 lg:gap-4 w-full max-w-sm">
+            {uses.map((u, i) => (
+                <motion.div key={u.name} {...enter} transition={{ ...enter.transition, delay: i * 0.3 }} className="flex items-center justify-between gap-3 px-3 py-2.5 lg:px-4 lg:py-3" style={{ border: `1.5px solid ${color.ink}` }}>
+                    <span className="flex flex-col">
+                        <span className="text-base lg:text-xl tracking-tight">{u.name}</span>
+                        <span className="text-[10px] lg:text-xs text-[#70747d]">{u.what}</span>
+                    </span>
+                    <span className="inline-flex items-center px-2 py-1 text-[10px] lg:text-xs uppercase tracking-[0.15em] text-white" style={{ background: color.ink }}>AES</span>
+                </motion.div>
+            ))}
+        </div>
+    );
+};
+
+// The chicken and egg: the key has to cross the wire Varga is tapping, before there's any encryption
+const Sharing = () => {
+    const person = (role: "architect" | "insider", name: string) => (
+        <span className="flex flex-col items-center gap-1.5">
+            <RoleGlyph role={role} size={28} />
+            <span className="text-[10px] lg:text-xs uppercase tracking-[0.15em]">{name}</span>
+        </span>
+    );
+    return (
+        <div className="flex flex-col items-center gap-6 lg:gap-10 w-full max-w-lg">
+            <div className="flex items-center w-full gap-2 lg:gap-4">
+                {person("architect", "Architect")}
+                <div className="relative flex-1 h-16 flex items-center">
+                    <div className="w-full h-px" style={{ background: color.ink }} />
+                    <motion.span className="absolute top-1/2 -translate-y-1/2" initial={{ left: "0%" }} animate={{ left: ["0%", "70%"] }} transition={{ duration: 2.4, ease, repeat: Infinity, repeatDelay: 0.6 }}>
+                        <KeyChip kind="shared" role="architect" with="insider" label="Key" />
+                    </motion.span>
+                    <span className="absolute left-1/2 -translate-x-1/2 top-full mt-1 flex flex-col items-center gap-1">
+                        <RoleGlyph role="varga" size={18} tint={color.red} />
+                        <span className="text-[10px] lg:text-xs text-[#d7261e] whitespace-nowrap">Varga copies it</span>
+                    </span>
+                </div>
+                {person("insider", "Insider")}
+            </div>
+            <motion.div {...enter} transition={{ ...enter.transition, delay: 0.8 }} className="mt-6 flex items-center gap-2 lg:gap-3 text-xs lg:text-sm">
+                <span className="px-2.5 py-1.5" style={{ border: `1.5px solid ${color.ink}` }}>AES needs a shared key</span>
+                <span className="flex flex-col text-[#70747d] leading-none"><span>→</span><span>←</span></span>
+                <span className="px-2.5 py-1.5" style={{ border: `1.5px solid ${color.ink}` }}>sharing the key needs AES</span>
+            </motion.div>
         </div>
     );
 };
