@@ -35,7 +35,7 @@ const Navbar = () => {
 
     return (
 
-        <motion.nav transition={{ duration: 0.5, }} animate={{y: [-100, 1.0] }} className="p-3 top-0.5 flex items-center justify-between">
+        <motion.nav transition={{ duration: 0.5, }} animate={{y: [-100, 1.0] }} className="relative z-10 p-3 top-0.5 flex items-center justify-between">
             {/* Left */}
             <div className="left text-2xl">
                 <Magnetic>

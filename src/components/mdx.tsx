@@ -3,10 +3,9 @@ import Navbar from "./nav";
 import "katex/dist/katex.min.css";
 import "@xyflow/react/dist/style.css";
 import { useEffect, useRef, useState } from "react";
-import { motion, useScroll } from "framer-motion";
+import { motion } from "framer-motion";
 import { useRouter } from "next/router";
 import Link from "next/link";
-import Spinner from "./spinner";
 import Head from "next/head";
 import Providers from "@/app/providers";
 import { futura } from "@/lib/fonts";
@@ -42,16 +41,14 @@ interface MdxLayoutProps {
     author?: string;
     keywords?: string[];
   };
+  // Replaces the standard post header (title, date, reading time), e.g. with a custom hero
+  header?: React.ReactNode;
 }
 
 const absolute = (path: string) => (path.startsWith("/") ? `${SITE}${path}` : path);
 
-export default function MdxLayout({ children, meta }: MdxLayoutProps) {
+export default function MdxLayout({ children, meta, header }: MdxLayoutProps) {
   const ref = useRef<HTMLElement>(null);
-  const { scrollYProgress } = useScroll({
-    target: ref,
-    offset: ["end end", "start start"],
-  });
 
   // Pages router pathname, e.g. "/blog/lsm-db/day1" -> "lsm-db/day1"
   const slug = useRouter().pathname.replace(/^\/blog\//, "");
@@ -79,6 +76,7 @@ export default function MdxLayout({ children, meta }: MdxLayoutProps) {
       <Head>
         <title>{title}</title>
         <meta name="description" content={description} />
+        {post?.draft && <meta name="robots" content="noindex" />}
         {meta?.keywords && (
           <meta name="keywords" content={meta.keywords.join(", ")} />
         )}
@@ -119,24 +117,15 @@ export default function MdxLayout({ children, meta }: MdxLayoutProps) {
                   "prose-a:text-black prose-a:underline-offset-4 prose-a:decoration-[#c4c7cc] prose-a:transition-colors prose-a:hover:decoration-black",
                 ].join(" ")}
               >
-                {meta && (
+                {header ?? (meta && (
                   <PostHeader
                     heading={meta.heading ?? meta.title}
                     date={date}
                     minutes={minutes}
                     author={author}
                   />
-                )}
+                ))}
                 {children}
-                {/* Zero-height sticky anchor at the END of the article: sticky `bottom`
-                    pins it to the viewport bottom while the article's end is below the
-                    screen, then it rests at the article's bottom edge (above the footer). */}
-                <div className="not-prose sticky bottom-0 z-10 h-0 pointer-events-none">
-                  <Spinner
-                    progress={scrollYProgress}
-                    className="hidden lg:block absolute bottom-0 lg:left-full lg:ml-2 pointer-events-auto"
-                  />
-                </div>
               </article>
               {(previous || next) && <PostNav previous={previous} next={next} />}
               <Footer />
