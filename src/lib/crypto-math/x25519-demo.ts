@@ -27,13 +27,6 @@ export const multiples = (P: RPoint = BASE, count = 8, c: Curve = CURVE) => {
     return out;
 };
 
-// nP = (n − 1)P + P with every intermediate, for the multiplication figure
-export const multiplyStep = (n: number, P: RPoint = BASE, c: Curve = CURVE) => {
-    const all = multiples(P, n, c);
-    if (n === 1) return { n, prev: null, result: all[0], step: null };
-    return { n, prev: all[n - 2], result: all[n - 1], step: addSteps(c, all[n - 2], P) };
-};
-
 // Slope of the line through two points (or the tangent at one), for drawing
 export const slope = (step: ReturnType<typeof addSteps>) => (step.kind === "chord" || step.kind === "tangent" ? step.lambda : null);
 

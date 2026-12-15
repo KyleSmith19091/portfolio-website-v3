@@ -3,7 +3,6 @@
 // Every value the chapter shows for X25519 (the clamped scalar, each rung of the ladder, the public key,
 // the shared secret) comes from here, and the tests check it against @noble/curves and RFC 7748's test
 // vectors. Target is ES2017, so BigInt constants are built with BigInt() rather than literals.
-import { FieldCurve, FPoint, fAdd } from "./curve-field";
 
 const ZERO = BigInt(0);
 const ONE = BigInt(1);
@@ -19,8 +18,6 @@ export const A24 = BigInt(121665);
 export const BASE_U = BigInt(9);
 // Number of points in the base point's group (a prime), and the cofactor: the whole curve has 8ℓ points
 export const ORDER = TWO ** BigInt(252) + BigInt("27742317777372353535851937790883648493");
-export const COFACTOR = 8;
-
 export const fmod = (n: bigint, m = P) => ((n % m) + m) % m;
 
 // Square-and-multiply in F_p
@@ -121,32 +118,3 @@ export const ladderTrace = (k: bigint, u: bigint, bits = 255) => {
 
 // X25519(secret, u): clamp, climb the ladder, encode the u-coordinate of the result
 export const x25519 = (secret: Uint8Array, u: Uint8Array) => encodeU(ladderTrace(clamp(secret).scalar, decodeU(u)).u);
-export const baseU = () => encodeU(BASE_U);
-export const publicKey = (secret: Uint8Array) => x25519(secret, baseU());
-
-// How much work the ladder does for a 255-bit scalar, against hopping one point at a time
-export const LADDER_COST = { rungs: 255, perRung: { adds: 1, doubles: 1 } } as const;
-
-// ---- The same ladder on a toy curve over F_p, where every rung can be drawn ----
-
-export type ToyRung = { bit: number; k0: number; k1: number; R0: FPoint; R1: FPoint };
-
-// Montgomery ladder with whole points: bit 1 → (R0 + R1, 2·R1), bit 0 → (2·R0, R0 + R1). R1 − R0 = G throughout.
-export const toyLadder = (c: FieldCurve, G: { x: number; y: number }, k: number) => {
-    let R0: FPoint = null, R1: FPoint = G, k0 = 0, k1 = 1;
-    const bits = k.toString(2).split("").map(Number);
-    const rungs: ToyRung[] = [];
-    for (const bit of bits) {
-        if (bit) { R0 = fAdd(c, R0, R1); R1 = fAdd(c, R1, R1); k0 = k0 + k1; k1 = 2 * k1; }
-        else { R1 = fAdd(c, R0, R1); R0 = fAdd(c, R0, R0); k1 = k0 + k1; k0 = 2 * k0; }
-        rungs.push({ bit, k0, k1, R0, R1 });
-    }
-    return { bits, rungs, result: R0 };
-};
-
-// k·G by hopping (adding G one at a time), for checking the ladder
-export const hopMultiply = (c: FieldCurve, G: { x: number; y: number }, k: number): FPoint => {
-    let R: FPoint = null;
-    for (let i = 0; i < k; i++) R = fAdd(c, R, G);
-    return R;
-};

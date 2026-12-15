@@ -69,17 +69,3 @@ export const multiples = (c: FieldCurve, G: { x: number; y: number }): { x: numb
     }
     return out;
 };
-
-// The point with the largest order, preferring the smallest x (a good generator for figures)
-export const bestGenerator = (c: FieldCurve) => {
-    let best = { G: fPoints(c)[0], order: 0 };
-    for (const P of fPoints(c)) {
-        const order = multiples(c, P).length + 1;
-        if (order > best.order) best = { G: P, order };
-    }
-    return best;
-};
-
-// Points of the "line" y ≡ λ(x − x₁) + y₁ (mod p): one point per x
-export const fLine = (p: number, lambda: number, P: { x: number; y: number }) =>
-    Array.from({ length: p }, (_, x) => ({ x, y: mod(lambda * (x - P.x) + P.y, p) }));

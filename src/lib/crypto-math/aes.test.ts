@@ -1,14 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { ctr, ecb } from "@noble/ciphers/aes.js";
+import { ecb } from "@noble/ciphers/aes.js";
 import { hexToBytes, bytesToHex } from "@noble/ciphers/utils.js";
-import {
-    INV_SBOX, SBOX, addRoundKey, affine, avalanche, bitDiff, counterBlock, ctrEncrypt, decryptBlock, ecbEncrypt, encryptBlock,
-    expandKey, gfInverse, gmul, invMixColumns, invShiftRows, mixColumns, mixTerms, shiftRows, subBytes, traceBlock, xtime,
-} from "./aes";
-import {
-    DRIVER_LINE, KEY, PLAN_BLOCK, blockMask, TWIN_BLOCK, distinctBlocks, driverCipher, driverKeystream, floorPlanImage, planAvalanche, planLineCtr, planTrace,
-} from "./aes-demo";
-import { decode, encode, encryptLine } from "./plan-line";
+import { INV_SBOX, SBOX, addRoundKey, affine, decryptBlock, encryptBlock, expandKey, gfInverse, gmul, invMixColumns, invShiftRows, mixColumns, shiftRows, subBytes, traceBlock, xtime } from "./aes";
 
 const h = hexToBytes;
 const x = (b: Uint8Array) => bytesToHex(b);
@@ -60,78 +53,16 @@ describe("AES block", () => {
         const s = Uint8Array.from({ length: 16 }, (_, i) => i * 17 + 3);
         expect(invShiftRows(shiftRows(s))).toEqual(s);
         expect(invMixColumns(mixColumns(s))).toEqual(s);
-        expect(addRoundKey(addRoundKey(s, KEY.slice(0, 16)), KEY.slice(0, 16))).toEqual(s);
+        expect(addRoundKey(addRoundKey(s, s.map((b) => b ^ 0x5a)), s.map((b) => b ^ 0x5a))).toEqual(s);
         expect(subBytes(s)[0]).toBe(SBOX[s[0]]);
     });
 
-    test("mixTerms is the working of one MixColumns byte", () => {
-        const s = h("d4bf5d30e0b452aeb84111f11e2798e5");
-        const terms = mixTerms(s, 0, 0);
-        expect(terms.map((t) => t.coef)).toEqual([2, 3, 1, 1]);
-        expect(terms.reduce((a, t) => a ^ t.product, 0)).toBe(0x04);
-    });
-
-    test("matches @noble/ciphers on the crew's key", () => {
+    test("matches @noble/ciphers", () => {
+        const key = Uint8Array.from({ length: 32 }, (_, i) => i * 7);
         for (let i = 0; i < 20; i++) {
             const block = Uint8Array.from({ length: 16 }, (_, j) => (i * 31 + j * 7) & 0xff);
-            expect(encryptBlock(KEY, block)).toEqual(ecb(KEY, { disablePadding: true }).encrypt(block));
+            expect(encryptBlock(key, block)).toEqual(ecb(key, { disablePadding: true }).encrypt(block));
         }
-    });
-});
-
-describe("chapter 04", () => {
-    test("the plan's first block goes through 14 rounds", () => {
-        expect(decode(PLAN_BLOCK)).toBe("VAULT OPENS 02:1");
-        const t = planTrace();
-        expect(t.filter((s) => s.op === "mix").length).toBe(13);
-        expect(t[t.length - 1].round).toBe(14);
-        expect(decryptBlock(KEY, t[t.length - 1].state)).toEqual(PLAN_BLOCK);
-    });
-
-    test("avalanche: one bit in, about half out", () => {
-        expect(decode(TWIN_BLOCK)).toBe("WAULT OPENS 02:1");
-        const d = planAvalanche();
-        expect(d[0]).toBe(1);
-        expect(d[1]).toBeLessThanOrEqual(32); // one column after MixColumns
-        expect(d[d.length - 1]).toBeGreaterThan(40);
-        expect(d[d.length - 1]).toBeLessThan(88);
-        expect(avalanche(KEY, PLAN_BLOCK, PLAN_BLOCK).every((n) => n === 0)).toBe(true);
-        expect(bitDiff(new Uint8Array([0xff]), new Uint8Array([0x0f]))).toBe(4);
-    });
-
-    test("chapter 02's cipher box was AES-256-CTR", () => {
-        expect(planLineCtr()).toEqual(encryptLine());
-    });
-
-    test("CTR matches @noble/ciphers, including a carry across bytes", () => {
-        const nonce = h("000000000000000000000000000000fe");
-        expect(x(counterBlock(nonce, 3))).toBe("00000000000000000000000000000101");
-        const data = Uint8Array.from({ length: 100 }, (_, i) => i);
-        expect(ctrEncrypt(KEY, nonce, data)).toEqual(ctr(KEY, nonce).encrypt(data));
-    });
-
-    test("ECB leaks the floor plan's repeats; CTR doesn't", () => {
-        const img = floorPlanImage();
-        expect(img.pixels.length).toBe(128 * 80 * 4);
-        expect(img.blocks).toBe(2560);
-        expect(img.ecb).toEqual(ecb(KEY, { disablePadding: true }).encrypt(img.pixels));
-        const plain = distinctBlocks(img.pixels);
-        expect(plain).toBeLessThan(40);
-        expect(distinctBlocks(img.ecb)).toBe(plain);
-        expect(distinctBlocks(img.ctr)).toBe(img.blocks);
-        expect(ecbEncrypt(KEY, img.pixels.slice(0, 32))).toEqual(img.ecb.slice(0, 32));
-        // Varga's mask from the ciphertext equals the mask from the plaintext: ECB preserved the pattern
-        expect(blockMask(img.ecb, 128, 80).bits).toEqual(blockMask(img.pixels, 128, 80).bits);
-        const inked = blockMask(img.ecb, 128, 80).bits.reduce((n, b) => n + b, 0);
-        expect(inked).toBeGreaterThan(0);
-        expect(inked % 4).toBe(0); // whole blocks of four pixels
-    });
-
-    test("the Driver's line: plaintext ⊕ keystream", () => {
-        const c = driverCipher();
-        expect(c.length).toBe(DRIVER_LINE.length);
-        expect(decode(c.map((b, i) => b ^ driverKeystream()[i]))).toBe(DRIVER_LINE);
-        expect(c).not.toEqual(encode(DRIVER_LINE));
     });
 });
 

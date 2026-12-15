@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { SBOX, gfInverse, gmul, mulTrace } from "./aes";
-import { blueprintPage, escapeRoute, floorPlan, toBytes } from "./blueprint";
+import { escapeRoute, floorPlan, toBytes } from "./blueprint";
 import { xor } from "./otp";
-import { differentialUniformity, fixedPoints, flipTest, linearityCheck, mixCopies, oppositePoints, recipe, sources, substituted, survivors, twoTime, unsub, withoutConstant } from "./sbox-demo";
+import { differentialUniformity, fixedPoints, mixCopies, oppositePoints, recipe, sources, substituted, survivors, twoTime, unsub, withoutConstant, SHUFFLED, timesThree, V } from "./sbox-demo";
 
 describe("two drawings, one key", () => {
     test("c1 ⊕ c2 = m1 ⊕ m2: the key cancels", () => {
@@ -41,24 +41,9 @@ describe("worked numbers quoted in the text", () => {
         expect(unsub(0xb1)).toBe(0x56);
     });
 
-    test("S(56 ⊕ 41) ≠ S(56) ⊕ S(41)", () => {
-        const l = linearityCheck();
-        expect(l.ab).toBe(0x17);
-        expect(l.left).toBe(0xf0);
-        expect(l.sb).toBe(0x83);
-        expect(l.right).toBe(0x32);
-    });
-
     test("multiplying is linear, inverting isn't", () => {
         expect(gmul(3, 0x56 ^ 0x41)).toBe(gmul(3, 0x56) ^ gmul(3, 0x41));
         expect(gfInverse(0x56 ^ 0x41)).not.toBe(gfInverse(0x56) ^ gfInverse(0x41));
-    });
-
-    test("one flipped bit: XOR flips one, the S-box flips five", () => {
-        const f = flipTest(0x56, blueprintPage()[0]);
-        expect(f.xorFlips).toBe(1);
-        expect(f.sOut2).toBe(0x5b);
-        expect(f.sFlips).toBe(5);
     });
 
     test("inversion fixes 0 and 1; the S-box fixes nothing; best pattern 4/256", () => {
@@ -106,5 +91,18 @@ describe("the bit mixing", () => {
         expect(SBOX[0]).toBe(0x63);
         expect(fixedPoints((b) => SBOX[b])).toEqual([]);
         expect(oppositePoints((b) => SBOX[b])).toEqual([]);
+    });
+});
+
+describe("ways to fill the table", () => {
+    test("the shuffle and times-three both give every byte its own replacement", () => {
+        expect(new Set(SHUFFLED).size).toBe(256);
+        expect(new Set(Array.from({ length: 256 }, (_, b) => timesThree(b))).size).toBe(256);
+    });
+    test("times three keeps neighbours together", () => {
+        expect([0x56, 0x57, 0x58].map(timesThree)).toEqual([0x02, 0x05, 0x08]);
+    });
+    test("V goes 56 → 87 → d2 → b1", () => {
+        expect([gfInverse(V), withoutConstant(V), withoutConstant(V) ^ 0x63, SBOX[V]]).toEqual([0x87, 0xd2, 0xb1, 0xb1]);
     });
 });

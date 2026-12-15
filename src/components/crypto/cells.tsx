@@ -64,7 +64,7 @@ export const Cells = ({ chars, bytes, format, cipher, focus, rows = [], caption,
                                 <motion.span
                                     key={value + (cipher ? "c" : "")}
                                     className="inline-block whitespace-pre"
-                                    initial={{ opacity: 0, y: 8 }}
+                                    initial={false}
                                     animate={{ opacity: 1, y: 0 }}
                                     exit={{ opacity: 0, y: -8 }}
                                     transition={{ duration: duration.fast, ease, delay: i * 0.02 }}
@@ -102,7 +102,7 @@ const Row = ({ row, byte, delay }: { row: CellRow; byte: number; delay: number }
             layout="position"
             className="mt-0.5 lg:mt-1 block font-mono tabular-nums text-[11px] lg:text-base px-1 text-center min-w-[1.6em]"
             style={style}
-            initial={{ opacity: 0, y: -6 }}
+            initial={false}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, transition: { duration: duration.fast } }}
             transition={{ duration: duration.base, ease, delay, layout: { duration: duration.base, ease } }}
@@ -133,5 +133,3 @@ export const Nibbles = ({ bits }: { bits: string }) => (
         {bits.slice(4)}
     </>
 );
-
-export const Arrow = () => <span aria-hidden className="block h-3 lg:h-6 w-px bg-[#171717]" />;

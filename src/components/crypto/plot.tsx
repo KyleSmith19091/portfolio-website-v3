@@ -1,4 +1,3 @@
-import { PointerEvent as ReactPointerEvent, RefObject, useCallback } from "react";
 import { color } from "./tokens";
 
 export type Domain = { x: [number, number]; y: [number, number] };
@@ -67,13 +66,3 @@ export const Axes = ({ scale: s, step = 1, origin = "zero", labels, tickEvery = 
 // Polyline in maths coordinates
 export const toPath = (s: Scale, pts: { x: number; y: number }[], close = false) =>
     pts.map((p, i) => `${i ? "L" : "M"}${s.x(p.x).toFixed(2)} ${s.y(p.y).toFixed(2)}`).join(" ") + (close ? " Z" : "");
-
-// Converts a pointer event to maths coordinates, accounting for the SVG's CSS scaling
-export const useSvgPointer = (ref: RefObject<SVGSVGElement | null>, s: Scale) =>
-    useCallback((e: ReactPointerEvent) => {
-        const svg = ref.current;
-        const m = svg?.getScreenCTM();
-        if (!svg || !m) return null;
-        const pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
-        return s.invert(pt.x, pt.y);
-    }, [ref, s]);

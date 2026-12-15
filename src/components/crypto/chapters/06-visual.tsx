@@ -14,7 +14,7 @@ export const SIGN = { key: 0, r: 1, s: 2 } as const;
 export const CHECK = { equation: 0, why: 1, forge: 2 } as const;
 export const END = { signed: 0, handoff: 1 } as const;
 
-const enter = { initial: { opacity: 0, y: 12 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: -8 }, transition: { duration: duration.base, ease } };
+const enter = { initial: false, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: -8 }, transition: { duration: duration.base, ease } };
 const toHex = (b: Uint8Array) => Array.from(b, hex).join("");
 const bigHex = (n: bigint) => n.toString(16).padStart(64, "0");
 
@@ -199,7 +199,7 @@ export const CheckVisual = ({ step }: { step: number }) => {
                         String.raw`\phantom{S \cdot G} = r \cdot G + h \cdot (s \cdot G)`,
                         String.raw`\phantom{S \cdot G} = R + h \cdot P`,
                     ].map((l, i) => (
-                        <motion.div key={i} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 + i * 0.4, duration: duration.base, ease }}><TeX>{l}</TeX></motion.div>
+                        <motion.div key={i} initial={false} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 + i * 0.4, duration: duration.base, ease }}><TeX>{l}</TeX></motion.div>
                     ))}
                 </motion.div>
             )}

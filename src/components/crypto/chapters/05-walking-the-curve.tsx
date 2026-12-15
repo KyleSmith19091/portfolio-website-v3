@@ -1,5 +1,4 @@
 import { CurveExplorer } from "../figures/curve-explorer";
-import { CurveMultiplier } from "../figures/curve-multiplier";
 import { Stage, StageStep } from "../stage";
 import { AddVisual, CurveVisual, ExchangeVisual, RealVisual } from "./05-visual";
 
@@ -10,8 +9,7 @@ const exchangeSteps: StageStep[] = [
         kind: "body",
         content: (
             <>
-                <p>The way out: the Architect and the Insider each pick a secret number and keep it to themselves.</p>
-                <p className="text-[#70747d]">From it, each makes a public number and sends it over the network. Varga sees both.</p>
+                <p>The Architect and the Insider can agree on a key in the open. Each picks a secret number and keeps it to themselves. From it, each makes a public number and sends it over the network. Varga sees both.</p>
             </>
         ),
     },
@@ -19,8 +17,7 @@ const exchangeSteps: StageStep[] = [
         kind: "body",
         content: (
             <>
-                <p>Each then combines their own secret with the other&apos;s public number. Both get the same result, and that becomes their AES key.</p>
-                <p className="text-[#70747d]">Varga has both public numbers but neither secret, so she can&apos;t do the same.</p>
+                <p>Each then combines their own secret with the other&apos;s public number. Both get the same result, and that becomes their AES key. Varga has both public numbers but neither secret, so she can&apos;t do the same.</p>
             </>
         ),
     },
@@ -28,8 +25,7 @@ const exchangeSteps: StageStep[] = [
         kind: "body",
         content: (
             <>
-                <p>For this to work, turning a secret into a public number has to be easy, and going back has to be practically impossible.</p>
-                <p className="text-[#70747d]">X25519 gets that from a curve.</p>
+                <p>For this to work, turning a secret into a public number has to be easy, and going back has to be practically impossible. X25519 gets that from a curve.</p>
             </>
         ),
     },
@@ -37,8 +33,7 @@ const exchangeSteps: StageStep[] = [
         kind: "body",
         content: (
             <>
-                <p>In X25519 the steps are: pick a secret number a. Multiply a starting point G on the curve by a. Send the result, A.</p>
-                <p className="text-[#70747d]">When B arrives, multiply it by a. The Insider does the same with b and A, and both land on the same point. To see what multiplying a point means, we need the curve.</p>
+                <p>In X25519 the steps are: pick a secret number a. Multiply a starting point G on the curve by a. Send the result, A. When B arrives, multiply it by a. The Insider does the same with b and A, and both land on the same point. To see what multiplying a point means, we need the curve.</p>
             </>
         ),
     },
@@ -49,8 +44,7 @@ const curveSteps: StageStep[] = [
         kind: "body",
         content: (
             <>
-                <p>An elliptic curve is every point (x, y) that makes an equation like this true: y² = x³ + ax + b.</p>
-                <p className="text-[#70747d]">Pick numbers for a and b and you get a curve. Here a = −1 and b = 1.</p>
+                <p>An elliptic curve is every point (x, y) that makes an equation like this true: y² = x³ + ax + b. Pick numbers for a and b and you get a curve. Here a = −1 and b = 1.</p>
             </>
         ),
     },
@@ -58,15 +52,7 @@ const curveSteps: StageStep[] = [
         kind: "body",
         content: (
             <>
-                <p>Check a point: x = 1, y = 1. The left side is 1² = 1. The right side is 1³ − 1 + 1 = 1. They match, so (1, 1) is on the curve.</p>
-            </>
-        ),
-    },
-    {
-        kind: "body",
-        content: (
-            <>
-                <p>The curve is a mirror image top to bottom. y² is the same for y and −y, so (1, −1) is on it too.</p>
+                <p>The curve is a mirror image top to bottom: flip any point on it across the x-axis and you land on the curve again.</p>
             </>
         ),
     },
@@ -85,8 +71,7 @@ const addSteps: StageStep[] = [
         kind: "body",
         content: (
             <>
-                <p>The line hits the curve at one more point.</p>
-                <p className="text-[#70747d]">A straight line meets this kind of curve at most three times.</p>
+                <p>The line hits the curve at one more point. A straight line meets this kind of curve at most three times.</p>
             </>
         ),
     },
@@ -121,8 +106,7 @@ const realSteps: StageStep[] = [
         kind: "body",
         content: (
             <>
-                <p>Going forward is fast. To get a · G you don&apos;t add G a times. You double, 2G, 4G, 8G…, adding G where needed. For a 32-byte secret that&apos;s 255 rounds.</p>
-                <p className="text-[#70747d]">Going back, from a · G to a, has no known shortcut. The best methods would take far longer than the age of the universe.</p>
+                <p>Going forward is fast. To get a · G you don&apos;t add G a times. You double, 2G, 4G, 8G…, adding G where needed. For a 32-byte secret that&apos;s 255 rounds. Going back, from a · G to a, has no known shortcut. The best methods would take far longer than the age of the universe.</p>
             </>
         ),
     },
@@ -130,8 +114,7 @@ const realSteps: StageStep[] = [
         kind: "body",
         content: (
             <>
-                <p>The real curve is y² = x³ + 486662x² + x, and it only uses whole numbers that wrap around at 2²⁵⁵ − 19. That number is where the name 25519 comes from.</p>
-                <p className="text-[#70747d]">Wrapping turns the smooth curve into scattered dots, but adding points works the same way.</p>
+                <p>The real curve is y² = x³ + 486662x² + x, and it only uses whole numbers that wrap around at 2²⁵⁵ − 19. That number is where the name 25519 comes from. Wrapping turns the smooth curve into scattered dots, but adding points works the same way.</p>
             </>
         ),
     },
@@ -167,7 +150,6 @@ export const WalkingTheCurve = () => (
         <Stage steps={addSteps} label="Adding points on the curve, and multiplying by repeated adding">
             {(active) => <AddVisual step={active} />}
         </Stage>
-        <CurveMultiplier />
         <Stage steps={realSteps} label="Why X25519 is one-way, the real curve, and the shared secret">
             {(active) => <RealVisual step={active} />}
         </Stage>

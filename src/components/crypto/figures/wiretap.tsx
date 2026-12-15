@@ -1,6 +1,5 @@
-import { AnimatePresence, motion, useInView, useReducedMotion } from "framer-motion";
+import { motion, useInView, useReducedMotion } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
-import { Figure } from "../figure";
 import { RoleGlyph } from "../glyph";
 import { color, duration, ease, labelClass, Role } from "../tokens";
 
@@ -105,16 +104,18 @@ export const WiretapDiagram = ({ messages }: { messages: WireMessage[] }) => {
                         <div className="flex items-center gap-2 text-[11px] uppercase tracking-[0.2em]" style={{ color: color.red }}>
                             <RoleGlyph role="varga" size={11} /> Varga&apos;s log
                         </div>
+                        {/* Every entry keeps its space so the log never changes height; entries fade in as they land */}
                         <ul className="space-y-3">
-                            <AnimatePresence initial={false}>
-                                {messages.map((m, i) => local(i) > 0.75 && (
+                            {messages.map((m, i) => {
+                                const landed = local(i) > 0.75;
+                                return (
                                     <motion.li
                                         key={i}
-                                        initial={{ opacity: 0, y: 8 }}
-                                        animate={{ opacity: 1, y: 0 }}
-                                        exit={{ opacity: 0 }}
+                                        initial={false}
+                                        animate={{ opacity: landed ? 1 : 0, y: landed ? 0 : 8 }}
                                         transition={{ duration: duration.fast, ease }}
                                         className="space-y-1"
+                                        aria-hidden={!landed}
                                     >
                                         <div className={`${labelClass} flex items-center gap-2 tabular-nums`}>
                                             <span>{m.time}</span>
@@ -122,26 +123,14 @@ export const WiretapDiagram = ({ messages }: { messages: WireMessage[] }) => {
                                         </div>
                                         <div className="text-sm leading-snug">{m.text}</div>
                                     </motion.li>
-                                ))}
-                            </AnimatePresence>
+                                );
+                            })}
                         </ul>
                     </div>
                 </div>
         </div>
     );
 };
-
-// The diagram as a numbered figure, for use outside a Stage
-export const Wiretap = ({ messages, n = "1.1" }: { messages: WireMessage[]; n?: string }) => (
-    <Figure
-        n={n}
-        title="What the wiretap sees"
-        width="wide"
-        caption="The crew's first messages. Every packet passes through the network, and Varga's tap copies each one as it goes by. Nothing is encrypted, so her log reads exactly like theirs."
-    >
-        <WiretapDiagram messages={messages} />
-    </Figure>
-);
 
 const Packet = ({ at, text, red }: { at: Pt; text: string; red?: boolean }) => {
     const label = text.length > 14 ? `${text.slice(0, 13)}…` : text;

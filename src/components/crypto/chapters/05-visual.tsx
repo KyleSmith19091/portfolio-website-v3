@@ -11,11 +11,11 @@ import { BASE, CHECK, CHORD, CURVE, WRAP_P, chord, exchange, multiples, tangent,
 
 // Step indices for chapter 05's four stages (kept in one place so text and visuals stay in sync)
 export const EXCHANGE = { secrets: 0, combine: 1, oneWay: 2, recipe: 3 } as const;
-export const CURVE_STEP = { equation: 0, check: 1, mirror: 2 } as const;
+export const CURVE_STEP = { equation: 0, mirror: 1 } as const;
 export const ADD = { line: 0, third: 1, flip: 2, tangent: 3, hops: 4 } as const;
 export const REAL = { fast: 0, wrap: 1, meet: 2, handoff: 3 } as const;
 
-const enter = { initial: { opacity: 0, y: 12 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: -8 }, transition: { duration: duration.base, ease } };
+const enter = { initial: false, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: -8 }, transition: { duration: duration.base, ease } };
 const toHex = (b: Uint8Array) => Array.from(b, hex).join("");
 
 const Frame = ({ title, children }: { title: string; children: ReactNode }) => (
@@ -132,15 +132,15 @@ export const ExchangeVisual = ({ step }: { step: number }) => {
 const SMALL = { x: [-2.5, 3] as [number, number], y: [-4, 4] as [number, number] };
 
 export const CurveVisual = ({ step }: { step: number }) => {
-    const titles = ["An elliptic curve", "Checking a point", "A mirror image"];
+    const titles = ["An elliptic curve", "A mirror image"];
     return (
         <Frame title={titles[step] ?? ""}>
             <CurvePlot curve={CURVE} domain={SMALL} width={420} height={400} className="w-full max-w-[18rem] lg:max-w-md" label="The curve y squared = x cubed minus x plus 1">
                 {(s) => (
                     <>
-                        {step >= CURVE_STEP.check && <Dot s={s} x={CHECK.x} y={CHECK.y} label="(1, 1)" />}
                         {step >= CURVE_STEP.mirror && (
                             <>
+                                <Dot s={s} x={CHECK.x} y={CHECK.y} label="(1, 1)" />
                                 <Flip s={s} x={CHECK.x} y={CHECK.y} />
                                 <Dot s={s} x={CHECK.x} y={-CHECK.y} label="(1, −1)" tone="result" delay={0.6} />
                             </>
@@ -150,8 +150,6 @@ export const CurveVisual = ({ step }: { step: number }) => {
             </CurvePlot>
             <Below k={step}>
                 {step === CURVE_STEP.equation && <TeX>{String.raw`y^2 = x^3 - x + 1`}</TeX>}
-                {step === CURVE_STEP.check && <TeX>{String.raw`1^2 = 1 \qquad 1^3 - 1 + 1 = 1 \quad \checkmark`}</TeX>}
-                {step === CURVE_STEP.mirror && <TeX>{String.raw`(-1)^2 = 1^2 = 1`}</TeX>}
             </Below>
         </Frame>
     );
@@ -176,7 +174,7 @@ export const AddVisual = ({ step }: { step: number }) => {
                             <>
                                 {pts.slice(0, -1).map((p, i) => (
                                     <motion.line key={i} x1={s.x(p.x)} y1={s.y(p.y)} x2={s.x(pts[i + 1].x)} y2={s.y(pts[i + 1].y)} stroke={color.faint} strokeWidth={1.25} strokeDasharray="3 3"
-                                        initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: duration.fast, delay: 0.3 + i * 0.5 }} />
+                                        initial={false} animate={{ pathLength: 1 }} transition={{ duration: duration.fast, delay: 0.3 + i * 0.5 }} />
                                 ))}
                                 {pts.map((p, i) => <Dot key={i} s={s} x={p.x} y={p.y} label={i === 0 ? "P" : `${i + 1}P`} tone={i === pts.length - 1 ? "result" : "ink"} delay={i * 0.5} side={i === 1 ? "left" : "right"} />)}
                             </>
@@ -227,7 +225,7 @@ const Scatter = () => {
         <svg viewBox="0 0 380 380" className="w-full max-w-[16rem] lg:max-w-sm" role="img" aria-label={`The points of y squared = x cubed minus x plus 1 with numbers wrapping at ${WRAP_P}: a scatter with no visible curve`}>
             <Axes scale={s} step={5} origin="edge" />
             {pts.map((p, i) => (
-                <motion.circle key={i} cx={s.x(p.x)} cy={s.y(p.y)} r={4} fill={color.ink} initial={{ opacity: 0, scale: 0 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.2 + i * 0.03, duration: duration.fast }} />
+                <motion.circle key={i} cx={s.x(p.x)} cy={s.y(p.y)} r={4} fill={color.ink} initial={false} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.2 + i * 0.03, duration: duration.fast }} />
             ))}
         </svg>
     );
@@ -243,7 +241,7 @@ export const RealVisual = ({ step }: { step: number }) => {
                     <motion.div key="fast" {...enter} className="flex flex-col items-center gap-5 lg:gap-8">
                         <div className="flex flex-wrap justify-center items-center gap-1.5 lg:gap-2 font-mono text-sm lg:text-xl">
                             {["G", "2G", "4G", "8G", "16G", "…"].map((t, i) => (
-                                <motion.span key={t} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: i * 0.25 }} className="flex items-center gap-1.5 lg:gap-2">
+                                <motion.span key={t} initial={false} animate={{ opacity: 1 }} transition={{ delay: i * 0.25 }} className="flex items-center gap-1.5 lg:gap-2">
                                     {i > 0 && <span className="text-[#70747d]">→</span>}
                                     <span>{t}</span>
                                 </motion.span>

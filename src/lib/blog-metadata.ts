@@ -111,11 +111,11 @@ export const blogPosts: BlogPost[] = [
     slug: "modern-cryptography",
     title: "Modern Cryptography Explored",
     description:
-      "Three strangers, one painting and an inspector who sees every packet: building secure communication from XOR to X25519, Ed25519 and lattices.",
-    date: new Date("2026-12-12"),
+      "Three strangers plan a heist over a network the police can tap. This post builds the cryptography they need, one step at a time: XOR, AES, nonces, X25519 and Ed25519.",
+    date: new Date("2026-12-14"),
     author: "Kyle Smith",
-    keywords: ["cryptography", "AES", "X25519", "Ed25519", "elliptic curves", "post-quantum", "ML-KEM"],
-    draft: true,
+    ogImage: "/blog/modern-cryptography/thumbnail.png",
+    keywords: ["cryptography", "AES", "S-box", "nonce", "X25519", "Ed25519", "elliptic curves"],
   },
 ];
 

@@ -6,7 +6,7 @@ type StampProps = PropsWithChildren<{
     tone?: "ink" | "red";
     // Degrees; stamps are never perfectly straight
     tilt?: number;
-    // Animate on scroll into view (default) or when this flips
+    // Shown by default; set false to hide, and the stamp lands when it flips back to true
     show?: boolean;
     size?: "sm" | "md" | "lg";
 }>;
@@ -27,10 +27,8 @@ export const Stamp = ({ children, tone = "ink", tilt = -4, show, size = "md" }: 
         <motion.span
             className={`not-prose inline-block font-bold uppercase tracking-[0.15em] leading-none select-none ${sizes[size]}`}
             style={{ color: ink, borderColor: ink, borderStyle: "solid" }}
-            initial={from}
-            {...(show === undefined
-                ? { whileInView: target, viewport: { once: true, margin: "-40px" } }
-                : { animate: show ? target : from })}
+            initial={false}
+            animate={show === false ? from : target}
             transition={{ duration: 0.4, ease: [0.5, 0, 0.2, 1.4] }}
         >
             {children}

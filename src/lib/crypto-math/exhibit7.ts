@@ -7,7 +7,7 @@ import { x25519 } from "@noble/curves/ed25519.js";
 import { hkdf } from "@noble/hashes/hkdf.js";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { gcm } from "@noble/ciphers/aes.js";
-import { bytesToHex, hexToBytes, utf8ToBytes } from "@noble/ciphers/utils.js";
+import { hexToBytes, utf8ToBytes } from "@noble/ciphers/utils.js";
 
 // Fixed so the article is the same for every reader. (Never hard-code real private keys.)
 export const ARCHITECT_PRIVATE = hexToBytes("a8f3c1e09b5d27460e1f9c3b7a6d58e2c4b1907f3e6a2d815c9b0e7f4a3d2c61");
@@ -29,8 +29,3 @@ export const messageKey = () => hkdf(sha256, sharedSecret(), undefined, INFO, 32
 
 // ciphertext ‖ 16-byte tag
 export const sealExhibit7 = () => gcm(messageKey(), NONCE).encrypt(utf8ToBytes(PLAINTEXT));
-
-export const openExhibit7 = (sealed: Uint8Array, key = messageKey()) =>
-    new TextDecoder().decode(gcm(key, NONCE).decrypt(sealed));
-
-export const exhibit7Hex = () => bytesToHex(sealExhibit7());

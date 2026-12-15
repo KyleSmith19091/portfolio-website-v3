@@ -9,12 +9,8 @@ const EPS = 1e-9;
 
 export const rhs = ({ a, b }: Curve, x: number) => x * x * x + a * x + b;
 
-export const discriminant = ({ a, b }: Curve) => -16 * (4 * a * a * a + 27 * b * b);
-
 // Singular curves (cusp or self-intersection) don't form a group
 export const isSingular = (c: Curve) => Math.abs(4 * c.a ** 3 + 27 * c.b ** 2) < 1e-6;
-
-export const negate = (P: RPoint): RPoint => (P ? { x: P.x, y: -P.y } : null);
 
 export const onCurve = (c: Curve, P: RPoint, tol = 1e-6) => !P || Math.abs(P.y * P.y - rhs(c, P.x)) < tol * Math.max(1, Math.abs(P.y * P.y));
 
@@ -88,19 +84,4 @@ export const sampleCurve = (c: Curve, xMin: number, xMax: number, n = 240): { x:
         pieces.push([...lower, ...upper]);
     }
     return pieces;
-};
-
-// Nearest point on the curve to (x, y) in plot units, refined onto the exact curve
-export const snapToCurve = (pieces: { x: number; y: number }[][], c: Curve, x: number, y: number, sx = 1, sy = 1): { x: number; y: number } | null => {
-    let best: { x: number; y: number } | null = null;
-    let bestD = Infinity;
-    for (const piece of pieces) {
-        for (const p of piece) {
-            const d = ((p.x - x) * sx) ** 2 + ((p.y - y) * sy) ** 2;
-            if (d < bestD) { bestD = d; best = p; }
-        }
-    }
-    if (!best) return null;
-    const yy = Math.sqrt(Math.max(0, rhs(c, best.x)));
-    return { x: best.x, y: best.y >= 0 ? yy : -yy };
 };

@@ -1,27 +1,19 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { ReactNode, useMemo } from "react";
-import { ByteView } from "../byte-view";
+import { ReactNode } from "react";
 import { WiretapDiagram, WireMessage } from "../figures/wiretap";
 import { RoleGlyph } from "../glyph";
 import { KeyChip } from "../key-chip";
 import { ScrambleText } from "../scramble-text";
 import { Stamp } from "../stamp";
 import { color, duration, ease, labelClass } from "../tokens";
-import { sealExhibit7 } from "@/lib/crypto-math/exhibit7";
 
 // Step indices of chapter 01's stage (kept in one place so text and visual stay in sync)
 export const JOB = {
     varga: 0,
     talk: 1,
     over: 2,
-    confidentiality: 3,
-    integrity: 4,
-    authenticity: 5,
-    kerckhoffs: 6,
-    key: 7,
-    evidence: 8,
-    caught: 9,
-    machine: 10,
+    guarantees: 3,
+    kerckhoffs: 4,
 } as const;
 
 export const firstMessages: WireMessage[] = [
@@ -33,11 +25,11 @@ export const firstMessages: WireMessage[] = [
 
 const MESSAGE = firstMessages[1];
 
-const enter = { initial: { opacity: 0, y: 12 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: -8 }, transition: { duration: duration.base, ease } };
+const enter = { initial: false, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: -8 }, transition: { duration: duration.base, ease } };
 
-// One pinned visual for the whole chapter. The protagonist is a single message:
+// One visual for the whole chapter, shown after each step. The protagonist is a single message:
 // first one packet among many on the wiretap, then lifted out as a card that gains
-// the three guarantees, splits into method and key, and finally ends up bagged as Exhibit 7.
+// all three guarantees, then splits into method and key.
 export const JobVisual = ({ step }: { step: number }) => {
     const network = step <= JOB.over;
     return (
@@ -50,7 +42,7 @@ export const JobVisual = ({ step }: { step: number }) => {
                 ) : (
                     <motion.div
                         key="card"
-                        initial={{ opacity: 0, scale: 0.4 }}
+                        initial={false}
                         animate={{ opacity: 1, scale: 1 }}
                         transition={{ duration: duration.slow, ease }}
                         className="origin-center"
@@ -64,9 +56,8 @@ export const JobVisual = ({ step }: { step: number }) => {
 };
 
 const MessageCard = ({ step }: { step: number }) => {
-    const exhibit = useMemo(() => sealExhibit7(), []);
-    const evidence = step >= JOB.evidence;
-    const encrypted = step >= JOB.confidentiality;
+    const shown = step >= JOB.guarantees ? 3 : 0;
+    const encrypted = shown >= 1;
 
     return (
         <div className="relative mx-auto w-full max-w-lg">
@@ -75,99 +66,61 @@ const MessageCard = ({ step }: { step: number }) => {
                 layout
                 transition={{ duration: duration.base, ease }}
             >
-                {/* Evidence tag hole */}
-                {evidence && <span aria-hidden className="absolute -top-[9px] left-1/2 -translate-x-1/2 w-4 h-4 rounded-full border-[1.5px] border-[#171717] bg-white" />}
-
                 {/* Header */}
                 <div className="flex items-center justify-between gap-4">
-                    <AnimatePresence mode="wait">
-                        {evidence ? (
-                            <motion.span key="ev" className={labelClass} {...enter}>Evidence · burner 0417</motion.span>
-                        ) : (
-                            <motion.span key="msg" className={`${labelClass} flex items-center gap-2`} {...enter}>
-                                Message · {MESSAGE.time} <RoleGlyph role={MESSAGE.from} size={10} /> → <RoleGlyph role={MESSAGE.to} size={10} />
-                            </motion.span>
-                        )}
-                    </AnimatePresence>
+                    <span className={`${labelClass} flex items-center gap-2`}>
+                        Message · {MESSAGE.time} <RoleGlyph role={MESSAGE.from} size={10} /> → <RoleGlyph role={MESSAGE.to} size={10} />
+                    </span>
                     <div className="h-8 flex items-center">
-                        {evidence
-                            ? <Stamp show size="md" tilt={-4}>Exhibit 7</Stamp>
-                            : step >= JOB.integrity && <Stamp show size="sm" tilt={3}>Sealed</Stamp>}
+                        {shown >= 2 && <Stamp show size="sm" tilt={3}>Sealed</Stamp>}
                     </div>
                 </div>
 
                 {/* Body */}
                 <div className="min-h-[7rem]">
                     <AnimatePresence mode="wait">
-                        {evidence ? (
-                            <motion.div key="bytes" {...enter} className="space-y-4">
-                                <ByteView bytes={exhibit.slice(0, 48)} mode="cipher" format="hex" highlight={step >= JOB.machine ? [0] : []} />
-                                <p className="text-sm text-[#70747d]">… {exhibit.length - 48} more bytes</p>
-                            </motion.div>
-                        ) : (
-                            <motion.div key={encrypted ? "enc" : "plain"} {...enter} className="space-y-2">
-                                <p className={`text-2xl lg:text-3xl leading-snug tracking-tight ${encrypted ? "font-mono" : ""}`}>
-                                    {encrypted ? <ScrambleText text={MESSAGE.text} direction="encrypt" active duration={0.9} /> : MESSAGE.text}
-                                </p>
-                                {encrypted && <p className="text-sm" style={{ color: color.red }}>What Varga sees</p>}
-                            </motion.div>
-                        )}
+                        <motion.div key={encrypted ? "enc" : "plain"} {...enter} className="space-y-2">
+                            <p className={`text-2xl lg:text-3xl leading-snug tracking-tight ${encrypted ? "font-mono" : ""}`}>
+                                {encrypted ? <ScrambleText text={MESSAGE.text} direction="encrypt" active duration={0.9} /> : MESSAGE.text}
+                            </p>
+                            {encrypted && <p className="text-sm" style={{ color: color.red }}>What Varga sees</p>}
+                        </motion.div>
                     </AnimatePresence>
                 </div>
 
-                {/* Signature */}
-                <AnimatePresence>
-                    {step >= JOB.authenticity && !evidence && (
-                        <motion.div {...enter} className="flex items-center gap-3 text-lg">
-                            <span className="h-px w-8 bg-[#171717]" />
-                            <RoleGlyph role="insider" size={14} variant="secret" />
-                            <span>Signed, the Insider</span>
-                        </motion.div>
-                    )}
-                </AnimatePresence>
+                {/* Signature: always takes its space, fades in, so the card never changes height */}
+                <motion.div
+                    className="flex items-center gap-3 text-lg"
+                    initial={false}
+                    animate={{ opacity: shown >= 3 ? 1 : 0, y: shown >= 3 ? 0 : 8 }}
+                    transition={{ duration: duration.base, ease }}
+                    aria-hidden={shown < 3}
+                >
+                    <span className="h-px w-8 bg-[#171717]" />
+                    <RoleGlyph role="insider" size={14} variant="secret" />
+                    <span>Signed, the Insider</span>
+                </motion.div>
 
                 {/* Guarantees */}
-                {!evidence && (
-                    <div className="grid grid-cols-3 gap-3 pt-2">
-                        <Guarantee on={step >= JOB.confidentiality} name="Confidential" />
-                        <Guarantee on={step >= JOB.integrity} name="Intact" />
-                        <Guarantee on={step >= JOB.authenticity} name="Authentic" />
-                    </div>
-                )}
-
-                {/* Evidence status */}
-                <AnimatePresence>
-                    {step >= JOB.caught && (
-                        <motion.div {...enter} className="flex items-center gap-2 text-sm text-[#70747d]">
-                            <RoleGlyph role="varga" size={11} /> Contents unknown.
-                        </motion.div>
-                    )}
-                </AnimatePresence>
+                <div className="grid grid-cols-3 gap-3 pt-2">
+                    <Guarantee on={shown >= 1} name="Confidential" />
+                    <Guarantee on={shown >= 2} name="Intact" />
+                    <Guarantee on={shown >= 3} name="Authentic" />
+                </div>
             </motion.div>
 
             {/* Kerckhoffs: the method is public, the key is not */}
             <AnimatePresence>
-                {(step === JOB.kerckhoffs || step === JOB.key) && (
+                {step >= JOB.kerckhoffs && (
                     <motion.div {...enter} className="mt-8 grid grid-cols-2 gap-4">
-                        <Part label="The method" dim={step === JOB.key}>
+                        <Part label="The method">
                             <span className="inline-flex items-center gap-2 px-2.5 py-1 text-xs uppercase tracking-[0.15em] border-[1.5px] border-[#171717]">
                                 AES-256-GCM · public
                             </span>
                         </Part>
-                        <Part label="The key" grow={step === JOB.key}>
+                        <Part label="The key">
                             <KeyChip kind="private" role="insider" label="Secret" hex="████████████" />
                         </Part>
-                    </motion.div>
-                )}
-            </AnimatePresence>
-
-            {/* Hand-off to chapter 02: one byte, opened up */}
-            <AnimatePresence>
-                {step >= JOB.machine && (
-                    <motion.div {...enter} className="mt-8 flex items-baseline gap-4 font-mono text-2xl lg:text-3xl tabular-nums">
-                        <span>{exhibit[0].toString(16).padStart(2, "0")}</span>
-                        <span className="text-[#70747d]">=</span>
-                        <span className="tracking-[0.15em]">{exhibit[0].toString(2).padStart(8, "0")}</span>
                     </motion.div>
                 )}
             </AnimatePresence>
@@ -189,13 +142,9 @@ const Guarantee = ({ on, name }: { on: boolean; name: string }) => (
     </motion.div>
 );
 
-const Part = ({ label, dim, grow, children }: { label: string; dim?: boolean; grow?: boolean; children: ReactNode }) => (
-    <motion.div
-        className="space-y-2 origin-left"
-        animate={{ opacity: dim ? 0.25 : 1, scale: grow ? 1.15 : 1 }}
-        transition={{ duration: duration.base, ease }}
-    >
+const Part = ({ label, children }: { label: string; children: ReactNode }) => (
+    <div className="space-y-2">
         <div className={labelClass}>{label}</div>
         {children}
-    </motion.div>
+    </div>
 );

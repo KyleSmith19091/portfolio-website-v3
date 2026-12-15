@@ -44,7 +44,7 @@ export const PlotLine = ({ s, x, y, m, tone = color.muted, delay = 0 }: { s: Sca
         <motion.line
             x1={s.x(x0)} y1={s.y(at(x0))} x2={s.x(x1)} y2={s.y(at(x1))}
             stroke={tone} strokeWidth={1.25}
-            initial={{ pathLength: 0, opacity: 0 }} animate={{ pathLength: 1, opacity: 1 }}
+            initial={false} animate={{ pathLength: 1, opacity: 1 }}
             transition={{ duration: duration.base, ease, delay }}
         />
     );
@@ -67,7 +67,7 @@ export const Dot = ({ s, x, y, label, tone = "ink", delay = 0, side = "right" }:
     const stroke = tone === "result" ? color.red : tone === "faint" ? color.faint : color.ink;
     const text = tone === "result" ? color.red : tone === "faint" ? color.muted : color.ink;
     return (
-        <motion.g initial={{ opacity: 0, scale: 0.4 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: duration.fast, ease, delay }} style={{ transformOrigin: `${s.x(x)}px ${s.y(y)}px` }}>
+        <motion.g initial={false} animate={{ opacity: 1, scale: 1 }} transition={{ duration: duration.fast, ease, delay }} style={{ transformOrigin: `${s.x(x)}px ${s.y(y)}px` }}>
             <circle cx={s.x(x)} cy={s.y(y)} r={tone === "faint" ? 3.5 : 5} fill={fill} stroke={stroke} strokeWidth={1.5} />
             {label && (
                 <text x={s.x(x) + (side === "right" ? 9 : -9)} y={s.y(y) - 8} textAnchor={side === "right" ? "start" : "end"} fontSize={12} fill={text} className="font-mono">
@@ -83,7 +83,7 @@ export const Flip = ({ s, x, y, delay = 0 }: { s: Scale; x: number; y: number; d
     <motion.line
         x1={s.x(x)} y1={s.y(y)} x2={s.x(x)} y2={s.y(-y)}
         stroke={color.red} strokeWidth={1.25} strokeDasharray="4 3"
-        initial={{ pathLength: 0 }} animate={{ pathLength: 1 }}
+        initial={false} animate={{ pathLength: 1 }}
         transition={{ duration: duration.base, ease, delay }}
     />
 );

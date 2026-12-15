@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { add, addSteps, cubicRoots, onCurve, rhs, sampleCurve, snapToCurve } from "./curve-real";
-import { bestGenerator, fAdd, fAddSteps, fOnCurve, fPoints, inv, mod, multiples } from "./curve-field";
+import { add, addSteps, cubicRoots, onCurve, rhs, sampleCurve } from "./curve-real";
+import { fAddSteps, fOnCurve, fPoints, inv, mod } from "./curve-field";
 
 const real = { a: -1, b: 1 };
 const pointAt = (x: number, sign = 1) => ({ x, y: sign * Math.sqrt(rhs(real, x)) });
@@ -38,12 +38,6 @@ describe("real curve", () => {
         expect(sampleCurve(real, -2, 3).length).toBe(1);
     });
 
-    test("snapping lands exactly on the curve", () => {
-        const pieces = sampleCurve(real, -2, 3);
-        const s = snapToCurve(pieces, real, 1, 2);
-        expect(onCurve(real, s)).toBe(true);
-        expect(s!.y).toBeGreaterThan(0);
-    });
 });
 
 describe("field curve", () => {
@@ -59,13 +53,6 @@ describe("field curve", () => {
         fPoints(c).forEach((P) => expect(fOnCurve(c, P)).toBe(true));
     });
 
-    test("2G = (6, 3) and G has order 19", () => {
-        const G = { x: 5, y: 1 };
-        expect(fAdd(c, G, G)).toEqual({ x: 6, y: 3 });
-        expect(multiples(c, G).length + 1).toBe(19);
-        expect(bestGenerator(c).order).toBe(19);
-    });
-
     test("third point and result are reflections", () => {
         const s = fAddSteps(c, { x: 5, y: 1 }, { x: 6, y: 3 });
         if (s.kind !== "chord") throw new Error("expected chord");
@@ -73,9 +60,4 @@ describe("field curve", () => {
         expect(fOnCurve(c, s.result)).toBe(true);
     });
 
-    test("p = 97 generator", () => {
-        const c97 = { a: 2, b: 2, p: 97 };
-        const { order } = bestGenerator(c97);
-        expect(order).toBe(fPoints(c97).length + 1); // cyclic group: some point generates everything
-    });
 });

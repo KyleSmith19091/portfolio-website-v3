@@ -4,7 +4,7 @@ import { ease } from "./tokens";
 type RisingTitleProps = { text: string; delay?: number; className?: string };
 
 // Masked letter rise (like MaskedTitle) but wraps on words, for multi-word titles.
-// Used for the article masthead only; chapters have no visible headings (DESIGN.md §6).
+// Used for the article masthead only.
 export const RisingTitle = ({ text, delay = 0.1, className = "text-5xl lg:text-8xl" }: RisingTitleProps) => {
     let n = 0;
     return (

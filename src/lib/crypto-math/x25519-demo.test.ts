@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { x25519 } from "@noble/curves/ed25519.js";
 import { onCurve } from "./curve-real";
-import { CHECK, CHORD, CURVE, BASE, chord, curveInfo, exchange, multiples, multiplyStep, tangent, wrapped, WRAP_P } from "./x25519-demo";
+import { CHECK, CHORD, CURVE, chord, curveInfo, exchange, tangent, wrapped, WRAP_P } from "./x25519-demo";
 
 const close = (p: { x: number; y: number } | null, x: number, y: number) => {
     expect(p).not.toBeNull();
@@ -34,19 +34,6 @@ describe("the worked examples quoted in the text", () => {
         close(s.result, -1, 1);
     });
 
-    test("multiples of P = (1, 1): whole numbers early, all eight on the chart", () => {
-        const m = multiples(BASE, 8);
-        close(m[1], -1, 1);
-        close(m[2], 0, -1);
-        close(m[3], 3, -5);
-        close(m[4], 5, 11);
-        for (const p of m) {
-            expect(onCurve(CURVE, p, 1e-6)).toBe(true);
-            expect(Math.abs(p!.x)).toBeLessThan(6);
-            expect(Math.abs(p!.y)).toBeLessThan(12);
-        }
-        close(multiplyStep(4).result, 3, -5);
-    });
 });
 
 describe("curve explorer", () => {

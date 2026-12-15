@@ -2,7 +2,7 @@
 //
 // Two drawings sealed with the same key, Varga XORing the ciphertexts so the key cancels, then the same
 // attack against a byte-by-byte S-box. Plus the worked numbers for V (0x56) that the chapter quotes.
-import { SBOX, INV_SBOX, affine, gfInverse, popcount, rotl8 } from "./aes";
+import { SBOX, INV_SBOX, affine, gfInverse, rotl8 } from "./aes";
 import { Bitmap, blueprintPage, escapeRoute, floorPlan, fromBytes, toBytes } from "./blueprint";
 import { xor } from "./otp";
 
@@ -56,21 +56,6 @@ export const substituted = () => {
 export const V = 0x56;
 export const A = 0x41;
 
-// Linear would mean S(a ⊕ b) = S(a) ⊕ S(b). It doesn't hold.
-export const linearityCheck = (a = V, b = A) => ({ a, b, ab: a ^ b, left: SBOX[a ^ b], sa: SBOX[a], sb: SBOX[b], right: SBOX[a] ^ SBOX[b] });
-
-// Flip the last bit of the input. XOR with a key flips exactly that output bit; the S-box flips several.
-export const flipTest = (b = V, keyByte = blueprintPage()[0]) => {
-    const b2 = b ^ 1;
-    return {
-        b, b2,
-        xorOut: b ^ keyByte, xorOut2: b2 ^ keyByte,
-        sOut: SBOX[b], sOut2: SBOX[b2],
-        xorFlips: popcount((b ^ keyByte) ^ (b2 ^ keyByte)),
-        sFlips: popcount(SBOX[b] ^ SBOX[b2]),
-    };
-};
-
 // The two moves that build S(b): invert, then mix the bits
 export const recipe = (b = V) => {
     const inv = gfInverse(b);
@@ -122,3 +107,27 @@ export const withoutConstant = (b: number) => mixCopies(gfInverse(b), 5);
 
 // Bytes that land on their exact opposite (every bit flipped)
 export const oppositePoints = (f: (b: number) => number) => Array.from({ length: 256 }, (_, b) => b).filter((b) => f(b) === (b ^ 0xff));
+
+// ---- Ways to fill the table, before AES's recipe ----
+
+// A table shuffled "by hand": a fixed, seeded shuffle of all 256 bytes. Undo-able and messy, but
+// nobody can check where it came from.
+export const SHUFFLED = (() => {
+    let seed = 0x1a2b3c4d;
+    const rand = () => {
+        seed = (seed + 0x6d2b79f5) | 0;
+        let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    const t = Uint8Array.from({ length: 256 }, (_, i) => i);
+    for (let i = 255; i > 0; i--) {
+        const j = Math.floor(rand() * (i + 1));
+        [t[i], t[j]] = [t[j], t[i]];
+    }
+    return t;
+})();
+
+// A formula anyone can check: times 3, keeping the bottom 8 bits. Undo-able (3 is odd), but neighbours
+// stay neighbours: 56, 57, 58 → 02, 05, 08.
+export const timesThree = (b: number) => (b * 3) & 0xff;

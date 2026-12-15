@@ -1,7 +1,6 @@
-import { motion } from "framer-motion";
 import { PropsWithChildren, ReactNode } from "react";
 import Magnetic from "../magnetic";
-import { duration, ease, labelClass } from "./tokens";
+import { labelClass } from "./tokens";
 
 type FigureProps = PropsWithChildren<{
     // e.g. "4.2"
@@ -21,13 +20,7 @@ const widths = {
 };
 
 export const Figure = ({ n, title, caption, controls, width = "prose", children }: FigureProps) => (
-    <motion.figure
-        className={`not-prose my-14 ${widths[width]}`}
-        initial={{ opacity: 0, y: 30 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true, margin: "-80px" }}
-        transition={{ duration: duration.base, ease }}
-    >
+    <figure className={`not-prose my-14 ${widths[width]}`}>
         <div className="flex flex-wrap items-end justify-between gap-3 mb-6">
             <div className="flex items-baseline gap-3">
                 <span className={`${labelClass} tabular-nums`}>Fig {n}</span>
@@ -37,7 +30,7 @@ export const Figure = ({ n, title, caption, controls, width = "prose", children 
         </div>
         {children}
         {caption && <figcaption className="mt-5 max-w-2xl text-sm text-[#70747d] leading-relaxed">{caption}</figcaption>}
-    </motion.figure>
+    </figure>
 );
 
 type ControlProps = PropsWithChildren<{

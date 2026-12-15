@@ -70,12 +70,6 @@ const mixWith = (m: number[][]) => (s: State): State =>
 export const mixColumns = mixWith(MIX);
 export const invMixColumns = mixWith(INV_MIX);
 
-// The working for one output byte of MixColumns: its four products, for the derivation
-export const mixTerms = (s: State, r: number, c: number) =>
-    MIX[r].map((coef, j) => ({ coef, input: s[at(j, c)], product: gmul(coef, s[at(j, c)]) }));
-
-// ---- Key schedule ----
-
 export const roundsFor = (keyLength: number) => {
     if (keyLength !== 16 && keyLength !== 24 && keyLength !== 32) throw new Error(`AES: key must be 16, 24 or 32 bytes, got ${keyLength}`);
     return keyLength / 4 + 6;
@@ -123,9 +117,6 @@ export const traceBlock = (key: Uint8Array, block: Uint8Array, keys = expandKey(
     return out;
 };
 
-// The state at the end of each round (index 0 = after the first AddRoundKey)
-export const roundStates = (trace: TraceStep[]) => trace.filter((t) => t.op === "addKey").map((t) => t.state);
-
 export const encryptBlock = (key: Uint8Array, block: Uint8Array, keys = expandKey(key)) => {
     const trace = traceBlock(key, block, keys);
     return trace[trace.length - 1].state;
@@ -143,19 +134,6 @@ export const decryptBlock = (key: Uint8Array, block: Uint8Array, keys = expandKe
 };
 
 // ---- Modes ----
-
-const blocks = (data: Uint8Array) => {
-    if (data.length % 16) throw new Error("ECB: data must be a whole number of 16-byte blocks");
-    return Array.from({ length: data.length / 16 }, (_, i) => data.subarray(16 * i, 16 * i + 16));
-};
-
-// ECB: every block encrypted on its own, with the same key. Equal blocks in, equal blocks out.
-export const ecbEncrypt = (key: Uint8Array, data: Uint8Array) => {
-    const keys = expandKey(key);
-    const out = new Uint8Array(data.length);
-    blocks(data).forEach((b, i) => out.set(encryptBlock(key, b, keys), 16 * i));
-    return out;
-};
 
 // Counter block i: the 16-byte nonce plus i, as one big-endian 128-bit number (as @noble/ciphers' ctr)
 export const counterBlock = (nonce: Uint8Array, i: number) => {
@@ -177,29 +155,11 @@ export const ctrKeystream = (key: Uint8Array, nonce: Uint8Array, length: number)
     return out;
 };
 
-export const ctrEncrypt = (key: Uint8Array, nonce: Uint8Array, data: Uint8Array) => {
-    const ks = ctrKeystream(key, nonce, data.length);
-    return data.map((b, i) => b ^ ks[i]);
-};
-
-// ---- Avalanche ----
-
 export const popcount = (b: number) => {
     let n = 0;
     for (; b; b &= b - 1) n++;
     return n;
 };
-
-export const bitDiff = (a: Uint8Array, b: Uint8Array) => a.reduce((n, x, i) => n + popcount(x ^ b[i]), 0);
-
-// How many of the 128 bits differ after each round, for two blocks under the same key
-export const avalanche = (key: Uint8Array, a: Uint8Array, b: Uint8Array) => {
-    const keys = expandKey(key);
-    const ra = roundStates(traceBlock(key, a, keys)), rb = roundStates(traceBlock(key, b, keys));
-    return ra.map((s, i) => bitDiff(s, rb[i]));
-};
-
-// ---- Byte multiplication worked by hand (for the inversion step) ----
 
 // a · b as long multiplication on bits: one copy of a, shifted left i places, for every 1 bit i of b,
 // XORed together (no carries) into a product up to 15 bits wide. Then, while it's wider than 8 bits,

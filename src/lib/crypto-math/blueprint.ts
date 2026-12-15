@@ -1,10 +1,8 @@
 // 1-bit drawings: the museum floor plan and the escape route.
 //
-// Chapter 03 encrypts both with the same pad page (the two-time pad) and chapter 04 reuses the floor
-// plan for the ECB "penguin". A bitmap is one byte per pixel (0 = paper, 1 = ink); toBytes packs it
+// Chapters 03 and 04 encrypt both with the same key to show it cancelling. A bitmap is one byte per pixel (0 = paper, 1 = ink); toBytes packs it
 // 8 pixels per byte, row by row, most significant bit first, which is what gets encrypted.
 import { padPage } from "./plan-line";
-import { xor } from "./otp";
 
 export type Bitmap = { width: number; height: number; bits: Uint8Array };
 
@@ -69,10 +67,6 @@ export const fromBytes = (bytes: Uint8Array, width: number, height: number): Bit
     for (let i = 0; i < bm.bits.length; i++) bm.bits[i] = (bytes[i >> 3] >> (7 - (i & 7))) & 1;
     return bm;
 };
-
-// Encrypt a drawing with a pad page: XOR its packed bytes, unpack the result
-export const xorBitmap = (bm: Bitmap, pad: Uint8Array) => fromBytes(xor(toBytes(bm), pad), bm.width, bm.height);
-export const xorBitmaps = (a: Bitmap, b: Bitmap) => fromBytes(xor(toBytes(a), toBytes(b)), a.width, a.height);
 
 export const BLUEPRINT_W = 128;
 export const BLUEPRINT_H = 80;
